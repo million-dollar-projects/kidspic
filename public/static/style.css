@@ -726,8 +726,16 @@ h1 { font-family: var(--f-child); }
 .album-settings-grid label { display: grid; gap: 7px; color: #837b6e; font: 11px 'Courier New', monospace; }
 .album-settings-grid input, .album-settings-grid textarea { width: 100%; border: 0; border-bottom: 1px solid #bdb4a4; border-radius: 0; padding: 10px 2px; color: #4d493f; background: transparent; font: 15px var(--f-child); resize: vertical; }
 .album-settings-grid input:focus, .album-settings-grid textarea:focus { outline: 0; border-color: #69704f; }
+.cover-upload-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 18px; margin-top: 28px; padding-top: 24px; border-top: 1px solid #d0c8ba; }
+.cover-upload-row > img { display: block; width: 110px; height: 110px; object-fit: cover; background: #e2ddcf; }
+.cover-upload-copy { display: grid; gap: 7px; }
+.cover-upload-copy strong { color: #4d493f; font: 16px var(--f-child); }
+.cover-upload-copy span { color: #837b6e; font: 11px/1.5 'Courier New', monospace; }
+.cover-upload-button { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 42px; border: 1px solid #656a4f; padding: 0 14px; color: #f5f1e7; background: #656a4f; font: 12px 'Courier New', monospace; cursor: pointer; }
+.cover-upload-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.cover-upload-button:focus-within { outline: 2px solid #69704f; outline-offset: 3px; }
 .album-settings-wide { grid-column: 1 / -1; }
-@media (max-width: 650px) { .album-settings-sheet { margin: 50px auto 0; padding: 24px 18px; } .album-settings-heading { align-items: start; flex-direction: column; } .album-settings-save-wrap { width: 100%; align-items: start; flex-direction: column; } .album-settings-save-wrap button { width: 100%; min-height: 46px; } .album-settings-grid { grid-template-columns: 1fr; gap: 16px; } .album-settings-wide { grid-column: auto; } .album-settings-grid input, .album-settings-grid textarea { min-height: 44px; font-size: 16px; } }
+@media (max-width: 650px) { .album-settings-sheet { margin: 50px auto 0; padding: 24px 18px; } .album-settings-heading { align-items: start; flex-direction: column; } .album-settings-save-wrap { width: 100%; align-items: start; flex-direction: column; } .album-settings-save-wrap button { width: 100%; min-height: 46px; } .album-settings-grid { grid-template-columns: 1fr; gap: 16px; } .cover-upload-row { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; } .cover-upload-row > img { width: 76px; height: 76px; } .cover-upload-button { grid-column: 1 / -1; min-height: 46px; } .album-settings-wide { grid-column: auto; } .album-settings-grid input, .album-settings-grid textarea { min-height: 44px; font-size: 16px; } }
 .order-sheet { max-width: 1500px; margin: 110px auto 0; padding: clamp(30px, 5vw, 78px); color: #24241f; background-color: #f5f5ec; background-image: linear-gradient(rgba(81,145,143,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(81,145,143,.12) 1px, transparent 1px); background-size: 14px 14px; box-shadow: 0 0 0 20px #171715; }
 .order-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 54px; }
 .order-eyebrow { font: 12px 'Courier New', monospace; letter-spacing: .18em; color: #a75547; }

@@ -4,7 +4,7 @@ import { Layout } from './layout'
 import { Artbook } from './Artbook'
 import { ArtbookUpload } from './ArtbookUpload'
 import { ArtbookLogin } from './ArtbookLogin'
-import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, loadArtbook, readManifest, toMediaUrl } from './artbook-data'
+import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl } from './artbook-data'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -119,6 +119,11 @@ app.get('/artbook/upload/api/settings', async (c) => {
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   const manifest = await readManifest(bucket)
   const defaults = albumTextDefaults(c.env)
+  const images = await listImages(bucket)
+  const manifestCoverKey = manifest.cover ? (manifest.cover.startsWith(ARTBOOK_PREFIX) ? manifest.cover : `${ARTBOOK_PREFIX}${manifest.cover}`) : undefined
+  const cover = images.find((object) => object.key === manifestCoverKey)
+    || images.find((object) => object.customMetadata?.role === 'cover')
+    || images.find((object) => /^cover(?:[._-]|$)/i.test(object.key.split('/').pop() ?? ''))
   return c.json({
     kicker: manifest.kicker ?? defaults.kicker,
     eyebrow: manifest.eyebrow ?? defaults.eyebrow,
@@ -126,6 +131,7 @@ app.get('/artbook/upload/api/settings', async (c) => {
     description: manifest.description ?? defaults.description,
     years: manifest.years ?? defaults.years,
     signature: manifest.signature ?? defaults.signature,
+    coverUrl: cover ? toMediaUrl(cover.key) : '/static/artbook/cover-pea-sprout.png',
   })
 })
 
@@ -230,6 +236,40 @@ const safeFilenamePart = (value: string, maxLength: number) => value
   .replace(/[\\/\0<>:"|?*]/g, '-')
   .replace(/\s+/g, ' ')
   .slice(0, maxLength)
+
+app.post('/artbook/upload/api/cover', async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
+  const body = await c.req.formData()
+  const file = body.get('file')
+  if (!(file instanceof File)) return c.json({ error: '请选择一张封面图片。' }, 400)
+  if (file.size === 0 || file.size > 30 * 1024 * 1024) return c.json({ error: '封面图片必须小于 30MB。' }, 400)
+  const extension = uploadContentTypes[file.type]
+  if (!extension) return c.json({ error: '仅支持 JPG、PNG、WebP、AVIF 和 GIF。' }, 415)
+
+  const [manifest, images] = await Promise.all([readManifest(bucket), listImages(bucket)])
+  const currentCoverKey = manifest.cover
+    ? (manifest.cover.startsWith(ARTBOOK_PREFIX) ? manifest.cover : `${ARTBOOK_PREFIX}${manifest.cover}`)
+    : undefined
+  const previousCover = images.find((object) => object.key === currentCoverKey)
+    || images.find((object) => object.customMetadata?.role === 'cover')
+    || images.find((object) => /^cover(?:[._-]|$)/i.test(object.key.split('/').pop() ?? ''))
+
+  const filename = `cover-${crypto.randomUUID()}.${extension}`
+  const key = `${ARTBOOK_PREFIX}${filename}`
+  await bucket.put(key, await file.arrayBuffer(), {
+    httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' },
+    customMetadata: { role: 'cover', uploadedAt: new Date().toISOString(), originalName: safeFilenamePart(file.name, 80) },
+  })
+  const previousKey = previousCover?.key
+  const artworks = manifest.artworks?.filter((item) => {
+    const itemKey = item.file.startsWith(ARTBOOK_PREFIX) ? item.file : `${ARTBOOK_PREFIX}${item.file}`
+    return itemKey !== previousKey && itemKey !== key
+  })
+  await bucket.put(`${ARTBOOK_PREFIX}manifest.json`, JSON.stringify({ ...manifest, cover: filename, ...(artworks ? { artworks } : {}) }, null, 2), { httpMetadata: { contentType: 'application/json; charset=utf-8' } })
+  if (previousKey && previousKey !== key) await bucket.delete(previousKey)
+  return c.json({ ok: true, url: toMediaUrl(key) })
+})
 
 app.post('/artbook/upload/api/images', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET

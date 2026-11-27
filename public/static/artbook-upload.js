@@ -18,6 +18,9 @@
   }
   const settingsMessage = document.querySelector('#album-settings-message')
   const settingsSave = document.querySelector('#album-settings-save')
+  const coverPicker = document.querySelector('#cover-file')
+  const coverPreview = document.querySelector('#cover-preview')
+  const coverMessage = document.querySelector('#cover-upload-message')
   let savedSettings = ''
   const currentSettings = () => Object.fromEntries(Object.entries(settingsFields).map(([key, field]) => [key, field.value.trim()]))
   const updateSettingsState = () => {
@@ -30,6 +33,7 @@
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '读取画册文字失败。')
       Object.entries(settingsFields).forEach(([key, field]) => { field.value = data[key] || '' })
+      if (data.coverUrl) coverPreview.src = data.coverUrl
       savedSettings = JSON.stringify(currentSettings())
       updateSettingsState()
     } catch (error) {
@@ -53,6 +57,30 @@
     }
   })
   loadSettings()
+  coverPicker.addEventListener('change', async () => {
+    const file = coverPicker.files?.[0]
+    coverPicker.value = ''
+    if (!file) return
+    if (file.size > 30 * 1024 * 1024) {
+      coverMessage.textContent = '封面图片必须小于 30MB。'
+      return
+    }
+    const form = new FormData()
+    form.append('file', file)
+    coverPicker.disabled = true
+    coverMessage.textContent = '正在上传封面…'
+    try {
+      const response = await fetch('/artbook/upload/api/cover', { method: 'POST', body: form })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || '封面上传失败。')
+      coverPreview.src = data.url
+      coverMessage.textContent = '封面已更新，刷新画册即可查看。'
+    } catch (error) {
+      coverMessage.textContent = error.message || '封面上传失败，请重试。'
+    } finally {
+      coverPicker.disabled = false
+    }
+  })
 
   const uploadTypes = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
   const allowedTypes = new Set([...uploadTypes, 'image/heic', 'image/heif'])

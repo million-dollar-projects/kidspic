@@ -24,6 +24,11 @@ export const ArtbookUpload = () => (
         <label>年份 / 时间范围<input id="album-years" maxlength="40" placeholder="例如：2020 — 2026" /></label>
         <label class="album-settings-wide">标题页署名<input id="album-signature" maxlength="60" placeholder="例如：爸爸妈妈收集整理" /></label>
       </div>
+      <div class="cover-upload-row">
+        <img id="cover-preview" src="/static/artbook/cover-pea-sprout.png" alt="当前画册封面预览" />
+        <div class="cover-upload-copy"><strong>画册封面图</strong><span id="cover-upload-message" role="status">可上传 JPG、PNG、WebP、AVIF 或 GIF，最大 30MB。</span></div>
+        <label class="cover-upload-button" for="cover-file">选择并上传封面<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,.gif" /></label>
+      </div>
     </section>
 
     <section class="upload-shell">

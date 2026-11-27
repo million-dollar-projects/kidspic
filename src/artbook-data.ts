@@ -164,13 +164,16 @@ export const listImages = async (bucket: R2BucketBinding) => {
   return objects.sort((a, b) => a.key.localeCompare(b.key, 'zh-CN', { numeric: true }))
 }
 
+const isCoverImage = (object: R2ObjectInfo) => object.customMetadata?.role === 'cover'
+  || /^cover(?:[._-]|$)/i.test(object.key.split('/').pop() ?? '')
+
 export const getOrderedArtworkObjects = async (bucket: R2BucketBinding) => {
   const [manifest, images] = await Promise.all([readManifest(bucket), listImages(bucket)])
   const coverKey = manifest.cover ? toObjectKey(manifest.cover) : undefined
   const cover = images.find((object) => object.key === coverKey)
     || images.find((object) => object.customMetadata?.role === 'cover')
     || images.find((object) => /^cover(?:[._-]|$)/i.test(object.key.split('/').pop() ?? ''))
-  const available = images.filter((object) => object.key !== cover?.key)
+  const available = images.filter((object) => object.key !== cover?.key && !isCoverImage(object))
   const byKey = new Map(available.map((object) => [object.key, object]))
   const ordered: R2ObjectInfo[] = []
   for (const item of manifest.artworks ?? []) {
@@ -225,12 +228,12 @@ export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<Ar
     ? [...manifest.artworks
       .map((item) => ({ item, object: imageMap.get(toObjectKey(item.file)) }))
       .filter((entry): entry is { item: ManifestArtwork, object: R2ObjectInfo } => {
-        if (!entry.object || entry.object.key === cover?.key || usedKeys.has(entry.object.key)) return false
+        if (!entry.object || entry.object.key === cover?.key || isCoverImage(entry.object) || usedKeys.has(entry.object.key)) return false
         usedKeys.add(entry.object.key)
         return true
-      }), ...images.filter((object) => object.key !== cover?.key && !usedKeys.has(object.key)).map((object) => ({ item: undefined, object }))]
+      }), ...images.filter((object) => object.key !== cover?.key && !isCoverImage(object) && !usedKeys.has(object.key)).map((object) => ({ item: undefined, object }))]
     : images
-      .filter((object) => object.key !== cover?.key)
+      .filter((object) => object.key !== cover?.key && !isCoverImage(object))
       .map((object) => ({ item: undefined, object }))
 
   const artworks = orderedImages.map(({ item, object }, index) => {
