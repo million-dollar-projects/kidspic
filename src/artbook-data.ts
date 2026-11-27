@@ -14,9 +14,12 @@ export type Artwork = {
 }
 
 export type ArtbookData = {
+  kicker: string
+  eyebrow: string
   title: string
   years: string
   description: string
+  signature: string
   coverSrc: string
   artworks: Artwork[]
 }
@@ -61,9 +64,12 @@ export type ManifestArtwork = {
 }
 
 export type ArtbookManifest = {
+  kicker?: string
+  eyebrow?: string
   title?: string
   years?: string
   description?: string
+  signature?: string
   cover?: string
   artworks?: ManifestArtwork[]
 }
@@ -71,12 +77,21 @@ export type ArtbookManifest = {
 export type CloudflareBindings = {
   ARTBOOK_BUCKET?: R2BucketBinding
   UPLOAD_PASSWORD?: string
+  ARTBOOK_KICKER?: string
+  ARTBOOK_EYEBROW?: string
+  ARTBOOK_TITLE?: string
+  ARTBOOK_DESCRIPTION?: string
+  ARTBOOK_YEARS?: string
+  ARTBOOK_SIGNATURE?: string
 }
 
 const fallbackArtbook: ArtbookData = {
+  kicker: 'KIDSPIC · THE ARTBOOK',
+  eyebrow: '我的第一本',
   title: '我的成长画册',
   years: '从第一幅画开始',
-  description: '收藏每一张画，记录每一步成长',
+  description: '一个孩子眼里闪闪发光的世界',
+  signature: '❀ 珍藏每一次成长',
   coverSrc: '/static/artbook/cover-pea-sprout.png',
   artworks: [],
 }
@@ -175,8 +190,18 @@ export const getNextArtworkNumber = async (bucket: R2BucketBinding) => {
   return highest + 1
 }
 
-export const loadArtbook = async (bucket?: R2BucketBinding): Promise<ArtbookData> => {
-  if (!bucket) return fallbackArtbook
+type ArtbookTextDefaults = Pick<ArtbookData, 'kicker' | 'eyebrow' | 'title' | 'years' | 'description' | 'signature'>
+
+export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<ArtbookTextDefaults> = {}): Promise<ArtbookData> => {
+  const initialText: ArtbookTextDefaults = {
+    kicker: defaults.kicker ?? fallbackArtbook.kicker,
+    eyebrow: defaults.eyebrow ?? fallbackArtbook.eyebrow,
+    title: defaults.title ?? fallbackArtbook.title,
+    years: defaults.years ?? fallbackArtbook.years,
+    description: defaults.description ?? fallbackArtbook.description,
+    signature: defaults.signature ?? fallbackArtbook.signature,
+  }
+  if (!bucket) return initialText
 
   let manifest: ArtbookManifest
   let images: R2ObjectInfo[]
@@ -184,7 +209,7 @@ export const loadArtbook = async (bucket?: R2BucketBinding): Promise<ArtbookData
   try {
     [manifest, images] = await Promise.all([readManifest(bucket), listImages(bucket)])
   } catch {
-    return fallbackArtbook
+    return initialText
   }
   const imageMap = new Map(images.flatMap((object) => [
     [object.key, object] as const,
@@ -225,9 +250,12 @@ export const loadArtbook = async (bucket?: R2BucketBinding): Promise<ArtbookData
   })
 
   return {
-    title: manifest.title ?? fallbackArtbook.title,
-    years: manifest.years ?? fallbackArtbook.years,
-    description: manifest.description ?? fallbackArtbook.description,
+    kicker: manifest.kicker ?? initialText.kicker,
+    eyebrow: manifest.eyebrow ?? initialText.eyebrow,
+    title: manifest.title ?? initialText.title,
+    years: manifest.years ?? initialText.years,
+    description: manifest.description ?? initialText.description,
+    signature: manifest.signature ?? initialText.signature,
     coverSrc: cover ? toMediaUrl(cover.key) : fallbackArtbook.coverSrc,
     artworks,
   }

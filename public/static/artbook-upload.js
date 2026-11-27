@@ -8,6 +8,52 @@
 
   if (!picker || !optimizeToggle || !list || !summary || !submit || !template) return
 
+  const settingsFields = {
+    kicker: document.querySelector('#album-kicker'),
+    eyebrow: document.querySelector('#album-eyebrow'),
+    title: document.querySelector('#album-title'),
+    description: document.querySelector('#album-description'),
+    years: document.querySelector('#album-years'),
+    signature: document.querySelector('#album-signature'),
+  }
+  const settingsMessage = document.querySelector('#album-settings-message')
+  const settingsSave = document.querySelector('#album-settings-save')
+  let savedSettings = ''
+  const currentSettings = () => Object.fromEntries(Object.entries(settingsFields).map(([key, field]) => [key, field.value.trim()]))
+  const updateSettingsState = () => {
+    const current = JSON.stringify(currentSettings())
+    settingsSave.disabled = !savedSettings || current === savedSettings || !settingsFields.title.value.trim()
+  }
+  const loadSettings = async () => {
+    try {
+      const response = await fetch('/artbook/upload/api/settings')
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || '读取画册文字失败。')
+      Object.entries(settingsFields).forEach(([key, field]) => { field.value = data[key] || '' })
+      savedSettings = JSON.stringify(currentSettings())
+      updateSettingsState()
+    } catch (error) {
+      settingsMessage.textContent = error.message || '读取画册文字失败。'
+    }
+  }
+  Object.values(settingsFields).forEach((field) => field.addEventListener('input', updateSettingsState))
+  settingsSave.addEventListener('click', async () => {
+    settingsSave.disabled = true
+    settingsMessage.textContent = '正在保存…'
+    try {
+      const response = await fetch('/artbook/upload/api/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(currentSettings()) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || '保存文字失败。')
+      savedSettings = JSON.stringify(currentSettings())
+      settingsMessage.textContent = '文字已保存，刷新画册即可查看。'
+      updateSettingsState()
+    } catch (error) {
+      settingsMessage.textContent = error.message || '保存文字失败，请重试。'
+      updateSettingsState()
+    }
+  })
+  loadSettings()
+
   const uploadTypes = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
   const allowedTypes = new Set([...uploadTypes, 'image/heic', 'image/heif'])
   const maxBytes = 30 * 1024 * 1024

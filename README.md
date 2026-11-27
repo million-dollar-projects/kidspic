@@ -12,7 +12,7 @@
 
 1. 登录或创建 GitHub 与 Cloudflare 账号，并授权 Cloudflare 读取 GitHub。
 2. 选择自己的仓库名和 Worker 名。部署流程会按 `wrangler.jsonc` 配置创建独立的 `kidspic-artbook` R2 bucket。
-3. 设置 `UPLOAD_PASSWORD`，作为画册后台密码。
+3. 填写封面小字、眉题、主标题、副标题、年份和署名；设置 `UPLOAD_PASSWORD` 作为画册后台密码。
 4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址；画册后台位于 `/artbook/upload`。
 
 首次部署时，Cloudflare 会把项目代码克隆到部署者自己的 GitHub 仓库，并在其账号中部署。每次向该仓库推送更新后会自动构建发布。Cloudflare 的 Deploy to Cloudflare 按钮适用于 Workers 应用；本项目因此使用 Workers，而不是 Pages。
@@ -50,6 +50,7 @@ pnpm exec wrangler secret put UPLOAD_PASSWORD
 - 支持 JPG、PNG、WebP、AVIF 和 GIF；单张不超过 30 MB。
 - 上传后台可批量选择、预览、旋转和压缩图片，查看进度并重试失败项。
 - 支持拖动排序、编辑标题/月份/年龄、删除作品。
+- 部署时可填写画册封面文字；后台可继续修改眉题、主标题、副标题、年份、顶部小字和署名，修改保存到 R2，无需重新部署。
 - 图片和排序信息保存在绑定的 R2 bucket，不需要重新部署。
 
 ## 内容格式

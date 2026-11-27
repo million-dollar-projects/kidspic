@@ -26,8 +26,8 @@ const TitlePage = ({ artbook }: { artbook: ArtbookData }) => (
     </svg>
 
     <div class="title-card">
-      <div class="title-kicker"><span>01</span> KIDSPIC · THE ARTBOOK</div>
-      <div class="title-eyebrow">我的第一本</div>
+      <div class="title-kicker"><span>01</span> {artbook.kicker}</div>
+      <div class="title-eyebrow">{artbook.eyebrow}</div>
       <h1 aria-label={artbook.title}>
         {Array.from(artbook.title).map((character, index) => (
           <span key={`${character}-${index}`} aria-hidden="true">{character}</span>
@@ -41,7 +41,7 @@ const TitlePage = ({ artbook }: { artbook: ArtbookData }) => (
       <small>DRAWINGS FROM</small>
       <strong>{artbook.years}</strong>
     </div>
-    <div class="title-signature">❀ 珍藏每一次成长</div>
+    <div class="title-signature">{artbook.signature}</div>
   </div>
 )
 

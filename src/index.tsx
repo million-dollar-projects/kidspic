@@ -4,7 +4,7 @@ import { Layout } from './layout'
 import { Artbook } from './Artbook'
 import { ArtbookUpload } from './ArtbookUpload'
 import { ArtbookLogin } from './ArtbookLogin'
-import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, loadArtbook, toMediaUrl } from './artbook-data'
+import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, loadArtbook, readManifest, toMediaUrl } from './artbook-data'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -91,7 +91,7 @@ app.post('/artbook/upload/logout', (c) => {
 })
 
 app.get('/', async (c) => {
-  const artbook = await loadArtbook(c.env.ARTBOOK_BUCKET)
+  const artbook = await loadArtbook(c.env.ARTBOOK_BUCKET, { kicker: c.env.ARTBOOK_KICKER, eyebrow: c.env.ARTBOOK_EYEBROW, title: c.env.ARTBOOK_TITLE, description: c.env.ARTBOOK_DESCRIPTION, years: c.env.ARTBOOK_YEARS, signature: c.env.ARTBOOK_SIGNATURE })
   return c.render(<Artbook artbook={artbook} />)
 })
 
@@ -103,6 +103,46 @@ app.get('/artbook/upload/api/status', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   return c.json({ nextNumber: await getNextArtworkNumber(bucket) })
+})
+
+const albumTextDefaults = (env: CloudflareBindings) => ({
+  kicker: env.ARTBOOK_KICKER || 'KIDSPIC · THE ARTBOOK',
+  eyebrow: env.ARTBOOK_EYEBROW || '我的第一本',
+  title: env.ARTBOOK_TITLE || '我的成长画册',
+  description: env.ARTBOOK_DESCRIPTION || '一个孩子眼里闪闪发光的世界',
+  years: env.ARTBOOK_YEARS || '2020 — 2026',
+  signature: env.ARTBOOK_SIGNATURE || '❀ 珍藏每一次成长',
+})
+
+app.get('/artbook/upload/api/settings', async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
+  const manifest = await readManifest(bucket)
+  const defaults = albumTextDefaults(c.env)
+  return c.json({
+    kicker: manifest.kicker ?? defaults.kicker,
+    eyebrow: manifest.eyebrow ?? defaults.eyebrow,
+    title: manifest.title ?? defaults.title,
+    description: manifest.description ?? defaults.description,
+    years: manifest.years ?? defaults.years,
+    signature: manifest.signature ?? defaults.signature,
+  })
+})
+
+app.patch('/artbook/upload/api/settings', async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
+  let body: any
+  try { body = await c.req.json() } catch { return c.json({ error: '画册文字无效。' }, 400) }
+  const limits: Record<string, number> = { kicker: 50, eyebrow: 40, title: 50, description: 100, years: 40, signature: 60 }
+  for (const [field, max] of Object.entries(limits)) {
+    if (typeof body[field] !== 'string' || body[field].trim().length > max) return c.json({ error: '请检查文字内容和长度。' }, 400)
+  }
+  const settings = Object.fromEntries(Object.keys(limits).map((field) => [field, body[field].trim()]))
+  if (!settings.title) return c.json({ error: '画册主标题不能为空。' }, 400)
+  const manifest = await readManifest(bucket)
+  await bucket.put(`${ARTBOOK_PREFIX}manifest.json`, JSON.stringify({ ...manifest, ...settings }, null, 2), { httpMetadata: { contentType: 'application/json; charset=utf-8' } })
+  return c.json({ ok: true })
 })
 
 app.get('/artbook/upload/api/order', async (c) => {

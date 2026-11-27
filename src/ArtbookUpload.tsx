@@ -11,6 +11,21 @@ export const ArtbookUpload = () => (
       </div>
     </header>
 
+    <section class="album-settings-sheet" aria-labelledby="album-settings-heading">
+      <div class="album-settings-heading">
+        <div><span class="order-eyebrow">COVER / CUSTOM TEXT</span><h2 id="album-settings-heading">画册文字</h2><p>部署时填写的文字也可以在这里随时修改。</p></div>
+        <div class="album-settings-save-wrap"><span id="album-settings-message" role="status" /><button id="album-settings-save" type="button">保存文字</button></div>
+      </div>
+      <div class="album-settings-grid">
+        <label>标题区眉题<input id="album-eyebrow" maxlength="40" placeholder="例如：我的第一本" /></label>
+        <label>画册主标题<input id="album-title" maxlength="50" required placeholder="例如：杨豌豆的画册" /></label>
+        <label class="album-settings-wide">主标题副文案<textarea id="album-description" maxlength="100" rows="2" placeholder="例如：一个女孩眼里闪闪发光的世界" /></label>
+        <label>顶部小字<input id="album-kicker" maxlength="50" placeholder="例如：KIDSPIC · THE ARTBOOK" /></label>
+        <label>年份 / 时间范围<input id="album-years" maxlength="40" placeholder="例如：2020 — 2026" /></label>
+        <label class="album-settings-wide">标题页署名<input id="album-signature" maxlength="60" placeholder="例如：爸爸妈妈收集整理" /></label>
+      </div>
+    </section>
+
     <section class="upload-shell">
       <div class="upload-intro">
         <span class="upload-step">01 / ADD TO THE ARTBOOK</span>

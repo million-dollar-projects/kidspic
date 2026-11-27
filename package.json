@@ -21,6 +21,24 @@
     "bindings": {
       "UPLOAD_PASSWORD": {
         "description": "Set a long private password for the artbook upload manager. Needed to sign in at /artbook/upload."
+      },
+      "ARTBOOK_KICKER": {
+        "description": "封面标题区顶部的小字，例如品牌名或英文短句。部署时可填写，之后也能在上传后台修改。"
+      },
+      "ARTBOOK_EYEBROW": {
+        "description": "主标题上方的眉题，例如“我的第一本”。部署时可填写，之后也能在上传后台修改。"
+      },
+      "ARTBOOK_TITLE": {
+        "description": "画册主标题，例如“杨豌豆的画册”。部署时可填写，之后也能在上传后台修改。"
+      },
+      "ARTBOOK_DESCRIPTION": {
+        "description": "主标题下方的副标题，例如“一个女孩眼里闪闪发光的世界”。部署时可填写，之后也能在上传后台修改。"
+      },
+      "ARTBOOK_YEARS": {
+        "description": "画册年份或时间范围。部署时可填写，之后也能在上传后台修改。"
+      },
+      "ARTBOOK_SIGNATURE": {
+        "description": "标题页底部的署名或收集者文字。部署时可填写，之后也能在上传后台修改。"
       }
     }
   }

@@ -3,7 +3,9 @@
   "name": "kidspic",
   "main": "./src/index.tsx",
   "compatibility_date": "2026-11-27",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
@@ -13,5 +15,13 @@
       "binding": "ARTBOOK_BUCKET",
       "bucket_name": "kidspic-artbook"
     }
-  ]
+  ],
+  "vars": {
+    "ARTBOOK_KICKER": "KIDSPIC · THE ARTBOOK",
+    "ARTBOOK_EYEBROW": "我的第一本",
+    "ARTBOOK_TITLE": "我的成长画册",
+    "ARTBOOK_DESCRIPTION": "一个孩子眼里闪闪发光的世界",
+    "ARTBOOK_YEARS": "2020 — 2026",
+    "ARTBOOK_SIGNATURE": "❀ 珍藏每一次成长"
+  }
 }
