@@ -1,0 +1,27 @@
+{
+  "name": "kidspic",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "pnpm run build && wrangler deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
+  },
+  "dependencies": {
+    "hono": "^4.12.18"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5",
+    "wrangler": "^4.168.0",
+    "@cloudflare/vite-plugin": "^1.13.0"
+  },
+  "private": true,
+  "cloudflare": {
+    "bindings": {
+      "UPLOAD_PASSWORD": {
+        "description": "Set a long private password for the artbook upload manager. Needed to sign in at /artbook/upload."
+      }
+    }
+  }
+}

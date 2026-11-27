@@ -1,0 +1,61 @@
+# KidsPic 儿童画册
+
+独立的儿童作品画册，包含公开展示、移动端翻页、密码保护的上传管理、图片压缩、批量上传、排序、说明编辑和删除。使用 Cloudflare Workers + Hono，作品图片保存在每位部署者自己的 R2 bucket。
+
+## 一键部署
+
+> 按钮会将公开 GitHub 仓库克隆到部署者自己的 GitHub 账号，并部署到其 Cloudflare 账号。
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/million-dollar-projects/kidspic)
+
+在一键部署页面：
+
+1. 登录或创建 GitHub 与 Cloudflare 账号，并授权 Cloudflare 读取 GitHub。
+2. 选择自己的仓库名和 Worker 名。部署流程会按 `wrangler.jsonc` 配置创建独立的 `kidspic-artbook` R2 bucket。
+3. 设置 `UPLOAD_PASSWORD`，作为画册后台密码。
+4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址；画册后台位于 `/artbook/upload`。
+
+首次部署时，Cloudflare 会把项目代码克隆到部署者自己的 GitHub 仓库，并在其账号中部署。每次向该仓库推送更新后会自动构建发布。Cloudflare 的 Deploy to Cloudflare 按钮适用于 Workers 应用；本项目因此使用 Workers，而不是 Pages。
+
+**注意：** Deploy to Cloudflare 按钮要求源仓库公开；将本项目提交并推送到此仓库的 `main` 分支后，按钮即可使用。
+
+## 本地开发
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars
+# 编辑 .dev.vars 设置自己的 UPLOAD_PASSWORD
+pnpm run dev
+```
+
+本地图片写入 Wrangler 本地 R2；线上 bucket 不会被本地开发覆盖。
+
+## 手动部署
+
+```bash
+pnpm install
+pnpm run deploy
+```
+
+首次部署按 Wrangler 提示登录 Cloudflare。先在该账号创建 R2 bucket：`pnpm exec wrangler r2 bucket create kidspic-artbook`。如果已有 bucket，可将 `wrangler.jsonc` 的 `bucket_name` 改为对应名称。然后设置后台密码：
+
+```bash
+pnpm exec wrangler secret put UPLOAD_PASSWORD
+```
+
+## 上传和管理
+
+- 展示页：`/`
+- 管理后台：`/artbook/upload`
+- 支持 JPG、PNG、WebP、AVIF 和 GIF；单张不超过 30 MB。
+- 上传后台可批量选择、预览、旋转和压缩图片，查看进度并重试失败项。
+- 支持拖动排序、编辑标题/月份/年龄、删除作品。
+- 图片和排序信息保存在绑定的 R2 bucket，不需要重新部署。
+
+## 内容格式
+
+图片存储在 bucket 的 `artbook/` 前缀下。作品顺序及画册标题、年份、说明和封面记录在 `artbook/manifest.json`。详细格式见 [ARTBOOK_R2.md](./ARTBOOK_R2.md)。
+
+## 账号与费用
+
+一键部署需要部署者自己的 GitHub（或 Cloudflare 支持的 GitLab）账号和 Cloudflare 账号。Git 账号用于克隆项目并持续自动部署；Cloudflare 账号用于运行 Worker 和存储图片。每位部署者拥有自己的 Worker 与 R2 数据，不会访问项目作者的 bucket。Cloudflare 服务可能按其当前计划和用量计费。

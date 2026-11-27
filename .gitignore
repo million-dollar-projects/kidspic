@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pnp.*
+
+# Build output
+dist/
+.wrangler/
+
+# Local secrets and environment
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# OS and editor
+.DS_Store
+.vscode/
+.idea/
+*.log
