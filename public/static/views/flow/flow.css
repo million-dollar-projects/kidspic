@@ -30,12 +30,11 @@
 .flow-view :focus-visible { outline: 2px solid #426449; outline-offset: 3px; }
 
 .flow-canvas {
-  container-type: inline-size;
+  position: relative;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  overflow-anchor: none;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  overflow: clip;
   background-color: #efece2;
 }
 
@@ -43,26 +42,33 @@
 .flow-canvas.can-drag { cursor: grab; touch-action: pinch-zoom; user-select: none; }
 .flow-canvas.is-dragging, .flow-canvas.is-dragging a { cursor: grabbing; }
 
-.flow-panels {
+.flow-panel {
+  position: absolute;
+  inset: 0;
   display: grid;
-  grid-template-columns: repeat(var(--panel-columns), calc(100cqi - 2 * var(--flow-gap)));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: var(--flow-gap);
-  width: max-content;
-  padding: var(--flow-gap);
-  align-items: start;
+  padding: var(--flow-gap) 0 0 var(--flow-gap);
+  will-change: transform;
 }
 
-.flow-panel {
-  --columns: 4;
-  column-gap: var(--flow-gap);
-  column-count: min(var(--artwork-count), var(--columns));
+.flow-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--flow-gap);
+  min-height: 0;
+}
+
+.flow-image-links {
+  max-height: 100%;
+  overflow: auto;
+  margin: 0;
 }
 
 .flow-card {
   position: relative;
-  display: block;
-  break-inside: avoid;
-  margin-bottom: var(--flow-gap);
+  flex: 1 1 0;
+  min-height: 0;
   overflow: hidden;
   border-radius: 6px;
   background: #dddace;
@@ -73,8 +79,7 @@
 .flow-card img {
   display: block;
   width: 100%;
-  max-height: min(72dvh, 640px);
-  aspect-ratio: auto 4 / 3;
+  height: 100%;
   object-fit: cover;
   transition: transform .25s ease;
 }
@@ -126,9 +131,6 @@
 .flow-detail h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .flow-detail p { margin: 4px 0 0; color: var(--flow-muted); }
 .flow-detail button { white-space: nowrap; }
-
-@media (max-width: 1099px) { .flow-panel { --columns: 3; } }
-@media (max-width: 639px) { .flow-panel { --columns: 2; } }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .flow-canvas:not(.is-dragging) .flow-card:hover img { transform: scale(1.03); }

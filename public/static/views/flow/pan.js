@@ -1,4 +1,4 @@
-export function enablePan(canvas) {
+export function enablePan(canvas, moveBy, returnToStart) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let pointer
   let frame = 0
@@ -11,11 +11,10 @@ export function enablePan(canvas) {
     function step(now) {
       const elapsed = Math.min(now - lastTime, 32)
       lastTime = now
-      const { scrollLeft, scrollTop } = canvas
-      canvas.scrollBy(vx * elapsed, vy * elapsed)
+      moveBy(vx * elapsed, vy * elapsed)
       const decay = Math.exp(-0.004 * elapsed)
-      vx = canvas.scrollLeft === scrollLeft ? 0 : vx * decay
-      vy = canvas.scrollTop === scrollTop ? 0 : vy * decay
+      vx *= decay
+      vy *= decay
       if (Math.hypot(vx, vy) > 0.02) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
@@ -38,7 +37,7 @@ export function enablePan(canvas) {
       canvas.setPointerCapture(event.pointerId)
       canvas.classList.add('is-dragging')
     }
-    canvas.scrollBy(dx, dy)
+    moveBy(dx, dy)
     const elapsed = Math.max(event.timeStamp - pointer.time, 12)
     pointer.vx = 0.35 * pointer.vx + 0.65 * dx / elapsed
     pointer.vy = 0.35 * pointer.vy + 0.65 * dy / elapsed
@@ -72,8 +71,29 @@ export function enablePan(canvas) {
     event.preventDefault()
     event.stopImmediatePropagation()
   }, true)
-  canvas.addEventListener('wheel', stopGlide, { passive: true })
-  canvas.addEventListener('keydown', stopGlide)
+  canvas.addEventListener('wheel', (event) => {
+    if (event.ctrlKey) return
+    event.preventDefault()
+    stopGlide()
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1
+    moveBy(event.deltaX * scale, event.deltaY * scale)
+  }, { passive: false })
+
+  const directions = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  }
+  canvas.addEventListener('keydown', (event) => {
+    const direction = directions[event.key]
+    if (!direction && event.key !== 'Home') return
+    event.preventDefault()
+    stopGlide()
+    canvas.focus({ preventScroll: true })
+    if (direction) moveBy(direction[0] * 120, direction[1] * 120)
+    else returnToStart()
+  })
 
   return stopGlide
 }

@@ -1,4 +1,5 @@
 import { enablePan } from './pan.js'
+import { createGallery } from './gallery.js'
 
 const canvas = document.querySelector('.flow-canvas')
 const detail = document.querySelector('.flow-detail')
@@ -6,7 +7,8 @@ const media = detail.querySelector('.flow-detail-media')
 const title = detail.querySelector('h2')
 const caption = detail.querySelector('.flow-detail-caption')
 const error = detail.querySelector('.flow-detail-error')
-const stopGlide = enablePan(canvas)
+const { moveBy, returnToStart } = createGallery(canvas)
+const stopGlide = enablePan(canvas, moveBy, returnToStart)
 canvas.classList.add('can-drag')
 
 canvas.addEventListener('click', (event) => {
