@@ -11,13 +11,15 @@
 在一键部署页面：
 
 1. 登录或创建 GitHub 与 Cloudflare 账号，并授权 Cloudflare 读取 GitHub。
-2. 选择自己的仓库名和 Worker 名。部署流程会按 `wrangler.jsonc` 配置创建独立的 `kidspic-artbook` R2 bucket。
+2. 选择自己的仓库名和 Worker 名。在 **Select R2 bucket** 下拉框中选择已有存储桶，或用 **+ Create new** 让 Cloudflare 创建存储桶。项目配置中的默认桶名是 `kidspic-artbook`。
 3. 填写封面小字、眉题、主标题、副标题、年份和署名；设置 `UPLOAD_PASSWORD` 作为画册后台密码。
 4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址；画册后台位于 `/admin`。
 
 首次部署时，Cloudflare 会把项目代码克隆到部署者自己的 GitHub 仓库，并在其账号中部署。每次向该仓库推送更新后会自动构建发布。Cloudflare 的 Deploy to Cloudflare 按钮适用于 Workers 应用；本项目因此使用 Workers，而不是 Pages。
 
 **注意：** Deploy to Cloudflare 按钮要求源仓库公开；将本项目提交并推送到此仓库的 `main` 分支后，按钮即可使用。
+
+如果一键部署提示 `same-name recreation is blocked until`，等报错中的 UTC 时间过后重新进入部署页面。若仍收到同一条错误，全新部署可以先在同一 Cloudflare 账号的 **R2 Object Storage** 中创建一个未使用名称的空桶，再回到部署页面，从 **Select R2 bucket** 下拉框选中这个桶后提交。若要继续使用已有画册，选择原来的画册桶，作品和设置都保存在其中。
 
 ## 本地开发
 
