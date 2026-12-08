@@ -21,6 +21,10 @@
 
 如果一键部署提示 `same-name recreation is blocked until`，等报错中的 UTC 时间过后重新进入部署页面。若仍收到同一条错误，全新部署可以先在同一 Cloudflare 账号的 **R2 Object Storage** 中创建一个未使用名称的空桶，再回到部署页面，从 **Select R2 bucket** 下拉框选中这个桶后提交。若要继续使用已有画册，选择原来的画册桶，作品和设置都保存在其中。
 
+### 自动部署时固定使用自己的 R2 桶
+
+GitHub 自动部署会按构建配置重新绑定 R2。若要让已有 Worker 始终使用同一个桶，在该 Worker 的 **设置 → 构建 → 变量和机密** 中，给生产构建添加普通变量 `ARTBOOK_BUCKET_NAME`，值填写已有的 R2 桶名，并确认部署命令为 `pnpm run deploy`。下一次构建会把 `ARTBOOK_BUCKET` 绑定到该桶。未设置此变量时，构建沿用 `wrangler.jsonc` 中的桶名。
+
 ## 本地开发
 
 ```bash
