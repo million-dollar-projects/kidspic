@@ -12,8 +12,8 @@
 
 1. 登录或创建 GitHub 与 Cloudflare 账号，并授权 Cloudflare 读取 GitHub。
 2. 选择自己的仓库名和 Worker 名。在 **Select R2 bucket** 下拉框中选择已有存储桶，或用 **+ Create new** 让 Cloudflare 创建存储桶。项目配置中的默认桶名是 `kidspic-artbook`。
-3. 填写封面小字、眉题、主标题、副标题、年份和署名；设置 `UPLOAD_PASSWORD` 作为画册后台密码。
-4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址；画册后台位于 `/admin`。
+3. 填写封面小字、眉题、主标题、副标题、年份和署名。部署时可以直接填写 `UPLOAD_PASSWORD`，也可以用 `openssl rand -hex 32` 生成并填写 `ADMIN_SETUP_KEY`，部署后再从网页设置密码。
+4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址并访问 `/admin`。如果只设置了 `ADMIN_SETUP_KEY`，首次访问会提示输入设置密钥、新密码及确认密码。
 
 首次部署时，Cloudflare 会把项目代码克隆到部署者自己的 GitHub 仓库，并在其账号中部署。每次向该仓库推送更新后会自动构建发布。Cloudflare 的 Deploy to Cloudflare 按钮适用于 Workers 应用；本项目因此使用 Workers，而不是 Pages。
 
@@ -54,6 +54,10 @@ pnpm exec wrangler secret put UPLOAD_PASSWORD
 - 支持拖动排序、编辑标题/月份/年龄、删除作品。
 - 部署时可填写画册封面文字；后台可继续修改眉题、主标题、副标题、年份、顶部小字和署名，修改保存到 R2，无需重新部署；也可在后台上传或替换封面图。
 - 图片和排序信息保存在绑定的 R2 bucket，不需要重新部署。
+
+### 从网页首次设置后台密码
+
+如果部署时未填写 `UPLOAD_PASSWORD`，在 Cloudflare 打开 Worker 的 **设置 → 变量和机密**，添加 `ADMIN_SETUP_KEY`，类型选 **Secret**，值用 `openssl rand -hex 32` 生成。回到 `/admin` 后输入这个密钥并设置后台密码。R2 保存带随机盐的密码校验值，设置表单随即关闭。请在 Worker 中保留 `ADMIN_SETUP_KEY`，后台会用它验证密码并签发登录会话。部署者也可以通过配置 `UPLOAD_PASSWORD` 直接设定或重置后台密码，它优先于网页设置的密码。
 
 ## 内容格式
 

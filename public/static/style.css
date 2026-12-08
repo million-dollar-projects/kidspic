@@ -1175,3 +1175,17 @@ h1 { font-family: var(--f-child); }
 .upload-login-form input[aria-invalid="true"] { border-color: #a2534d; }
 .upload-login-error { min-height: 1.5em; margin: 9px 0 16px; color: #a2534d; font-size: 11px; }
 .upload-login-form button { width: 100%; border: 1px solid #656a4f; padding: 14px 18px; color: #f5f1e7; background: #656a4f; font: 13px var(--f-child); cursor: pointer; }
+
+.upload-setup-card { font-family: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+.upload-setup-card h1 { margin-top: 20px; font-family: inherit; font-size: 26px; font-weight: 650; }
+.upload-setup-card > p { margin: 10px 0 18px; color: #59574d; font: 14px/1.55 system-ui, sans-serif; }
+.upload-setup-help { margin-bottom: 20px; padding: 12px; border: 1px solid #dad2c3; color: #59574d; font-size: 13px; }
+.upload-setup-help p { margin: 0 0 6px; line-height: 1.6; }
+.upload-setup-link { display: inline-flex; align-items: center; min-height: 36px; margin-right: 12px; color: #4a533b; font-weight: 600; }
+.upload-setup-card fieldset { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.upload-setup-card label { margin-top: 5px; color: #59574d; font-size: 13px; }
+.upload-setup-card input { margin: 0; padding: 9px; min-height: 44px; border: 1px solid #bdb4a4; border-radius: 4px; background: #fffdf8; font: 16px system-ui, sans-serif; }
+.upload-setup-card input:disabled { background: #ece7db; }
+.upload-setup-hint { margin: 0; color: #59574d; font-size: 12px; }
+.upload-setup-card button { margin-top: 9px; min-height: 44px; font: 600 14px system-ui, sans-serif; }
+.upload-setup-card button:disabled { border-color: #d2cabc; background: #e5dfd0; color: #59574d; cursor: default; }

@@ -43,7 +43,8 @@ export type R2BucketBinding = {
   put: (key: string, value: ReadableStream<Uint8Array> | ArrayBuffer | string | Blob, options?: {
     httpMetadata?: R2HttpMetadata
     customMetadata?: Record<string, string>
-  }) => Promise<R2ObjectInfo>
+    onlyIf?: Headers
+  }) => Promise<R2ObjectInfo | null>
   delete: (key: string) => Promise<void>
   list: (options?: {
     prefix?: string
@@ -77,6 +78,7 @@ export type ArtbookManifest = {
 export type CloudflareBindings = {
   ARTBOOK_BUCKET?: R2BucketBinding
   UPLOAD_PASSWORD?: string
+  ADMIN_SETUP_KEY?: string
   ARTBOOK_KICKER?: string
   ARTBOOK_EYEBROW?: string
   ARTBOOK_TITLE?: string

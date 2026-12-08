@@ -1,94 +1,15 @@
 import { Hono } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Layout } from './layout'
 import { Artbook } from './Artbook'
 import { ArtbookUpload } from './ArtbookUpload'
-import { ArtbookLogin } from './ArtbookLogin'
+import { adminAuth } from './admin-auth'
 import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl } from './artbook-data'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
 app.use('*', Layout)
 
-const uploadCookie = 'kidspic_upload_session'
-const uploadSessionSeconds = 7 * 24 * 60 * 60
-const encoder = new TextEncoder()
-
-const toBase64Url = (bytes: Uint8Array) => {
-  let value = ''
-  bytes.forEach((byte) => { value += String.fromCharCode(byte) })
-  return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-const signUploadSession = async (password: string, expires: number) => {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(String(expires)))
-  return `${expires}.${toBase64Url(new Uint8Array(signature))}`
-}
-
-const safeEqual = (left: string, right: string) => {
-  const length = Math.max(left.length, right.length)
-  let difference = left.length ^ right.length
-  for (let index = 0; index < length; index += 1) {
-    difference |= (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0)
-  }
-  return difference === 0
-}
-
-const hasValidUploadSession = async (token: string | undefined, password: string) => {
-  if (!token) return false
-  const [expiresValue, signature, ...rest] = token.split('.')
-  const expires = Number(expiresValue)
-  if (rest.length || !signature || !Number.isSafeInteger(expires) || expires <= Math.floor(Date.now() / 1000)) return false
-  return safeEqual(token, await signUploadSession(password, expires))
-}
-
-const requireUploadAccess = async (c: any, next: () => Promise<void>) => {
-  const url = new URL(c.req.url)
-  if (url.pathname === '/admin/login' || url.pathname === '/admin/logout') return next()
-
-  const password = c.env.UPLOAD_PASSWORD?.trim()
-  const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-  if (!password) {
-    if (isLocal) return next()
-    return c.text('Upload password is not configured.', 503)
-  }
-
-  if (await hasValidUploadSession(getCookie(c, uploadCookie), password)) return next()
-  if (url.pathname.startsWith('/admin/api/')) return c.json({ error: '登录已过期，请重新验证密码。' }, 401)
-  return c.redirect('/admin/login')
-}
-
-app.use('/admin', requireUploadAccess)
-app.use('/admin/*', requireUploadAccess)
-
-app.get('/admin/login', (c) => c.render(<ArtbookLogin />))
-
-app.post('/admin/login', async (c) => {
-  const configuredPassword = c.env.UPLOAD_PASSWORD?.trim()
-  if (!configuredPassword) return c.render(<ArtbookLogin error="上传密码尚未配置。" />, 503)
-
-  const body = await c.req.parseBody()
-  const submittedPassword = String(body.password ?? '')
-  if (!safeEqual(submittedPassword, configuredPassword)) {
-    return c.render(<ArtbookLogin error="密码不正确，请重新输入。" />, 401)
-  }
-
-  const expires = Math.floor(Date.now() / 1000) + uploadSessionSeconds
-  setCookie(c, uploadCookie, await signUploadSession(configuredPassword, expires), {
-    httpOnly: true,
-    secure: new URL(c.req.url).protocol === 'https:',
-    sameSite: 'Strict',
-    path: '/admin',
-    maxAge: uploadSessionSeconds,
-  })
-  return c.redirect('/admin', 303)
-})
-
-app.post('/admin/logout', (c) => {
-  deleteCookie(c, uploadCookie, { path: '/admin' })
-  return c.redirect('/admin/login', 303)
-})
+app.route('/admin', adminAuth)
 
 app.get('/', async (c) => {
   const artbook = await loadArtbook(c.env.ARTBOOK_BUCKET, { kicker: c.env.ARTBOOK_KICKER, eyebrow: c.env.ARTBOOK_EYEBROW, title: c.env.ARTBOOK_TITLE, description: c.env.ARTBOOK_DESCRIPTION, years: c.env.ARTBOOK_YEARS, signature: c.env.ARTBOOK_SIGNATURE })

@@ -20,7 +20,10 @@
   "cloudflare": {
     "bindings": {
       "UPLOAD_PASSWORD": {
-        "description": "Set a long private password for the artbook upload manager. Needed to sign in at /admin."
+        "description": "直接设置 /admin 的后台密码。若要通过网页首次设置密码，请留空并填写 ADMIN_SETUP_KEY。"
+      },
+      "ADMIN_SETUP_KEY": {
+        "description": "通过 /admin 首次设置密码时使用的私密密钥。用 openssl rand -hex 32 生成并保存。如果已填写 UPLOAD_PASSWORD，可留空。"
       },
       "ARTBOOK_KICKER": {
         "description": "封面标题区顶部的小字，例如品牌名或英文短句。部署时可填写，之后也能在上传后台修改。"
