@@ -40,7 +40,9 @@
       try {
         // Safari requires clipboard.write() to start within the tap, before the validation finishes.
         await navigator.clipboard.write([new ClipboardItem({ 'text/plain': installation })])
-        status.textContent = '安装已就绪。添加后请从相册分享一张照片。'
+        status.textContent = install.hasAttribute('download')
+          ? '请在 Safari 确认下载。完成后，从下载列表打开该文件，再点「添加快捷指令」。'
+          : '请在 iCloud 页面点「获取快捷指令」，再到「快捷指令」App 确认添加。'
         forwarding = true
         install.click()
       } catch {
