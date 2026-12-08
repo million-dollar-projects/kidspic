@@ -1,5 +1,5 @@
 import { jsx } from 'hono/jsx'
-export const ArtbookUpload = () => (
+export const ArtbookUpload = ({ shortcutName }: { shortcutName: string }) => (
   <div class="admin-page">
     <header class="admin-header">
       <a class="admin-brand" href="/admin">
@@ -52,6 +52,12 @@ export const ArtbookUpload = () => (
             <details id="quick-upload" class="quick-upload">
               <summary>iPhone 快捷上传</summary>
               <p>在 iPhone 相册里分享一张照片，即可直接加入公开画册。</p>
+              <form id="quick-upload-name-form" class="quick-upload-name-form">
+                <label for="quick-upload-name">快捷指令名称</label>
+                <input id="quick-upload-name" name="name" type="text" value={shortcutName} maxlength="40" placeholder="画册快捷上传" />
+                <button class="admin-button" type="submit">保存名称</button>
+                <p id="quick-upload-name-status" role="status" />
+              </form>
               <div class="quick-upload-actions">
                 <button id="quick-upload-connect" class="admin-button admin-primary" type="button" disabled>生成手机安装二维码</button>
                 <button id="quick-upload-revoke" class="admin-button" type="button" hidden>撤销令牌</button>

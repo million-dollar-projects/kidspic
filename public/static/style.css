@@ -1011,6 +1011,10 @@ h1 { font-family: var(--f-child); }
 .quick-upload ol { padding-inline-start: 22px; }
 .quick-upload li + li { margin-top: 6px; }
 .quick-upload-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.quick-upload-name-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin-bottom: 12px; }
+.quick-upload-name-form label, .quick-upload-name-form p { grid-column: 1 / -1; font-size: 13px; }
+.quick-upload-name-form input { min-width: 0; padding: 6px 9px; border: 1px solid var(--admin-border); border-radius: 8px; font-size: 16px; }
+.quick-upload-name-form p { margin-bottom: 0; }
 .quick-upload [hidden] { display: none; }
 .quick-upload-qr { margin-bottom: 10px; }
 .quick-upload-qr img { display: block; max-width: 100%; height: auto; background: #fff; }

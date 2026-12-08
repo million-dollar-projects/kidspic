@@ -77,6 +77,7 @@ export type ArtbookManifest = {
 
 export type CloudflareBindings = {
   ARTBOOK_BUCKET?: R2BucketBinding
+  ASSETS?: { fetch: (request: Request) => Promise<Response> }
   UPLOAD_PASSWORD?: string
   ADMIN_SETUP_KEY?: string
   IPHONE_SHORTCUT_ICLOUD_URL?: string

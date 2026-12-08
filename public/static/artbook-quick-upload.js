@@ -8,12 +8,12 @@
       return
     }
 
-    const install = handoff.querySelector('#iphone-shortcut-install')
-    install.hidden = false
+    handoff.querySelectorAll('[data-iphone-shortcut-install]').forEach((link) => { link.hidden = false })
     let forwarding = false
     let busy = false
-    install.addEventListener('click', async (event) => {
-      if (forwarding) return
+    handoff.addEventListener('click', async (event) => {
+      const install = event.target.closest('[data-iphone-shortcut-install]')
+      if (!install || forwarding) return
       event.preventDefault()
       if (busy) return
       if (!navigator.clipboard?.write || !window.ClipboardItem) {
@@ -60,6 +60,9 @@
   const revoke = panel.querySelector('#quick-upload-revoke')
   const status = panel.querySelector('#quick-upload-status')
   const qr = panel.querySelector('#quick-upload-qr')
+  const nameForm = panel.querySelector('#quick-upload-name-form')
+  const nameStatus = nameForm.querySelector('#quick-upload-name-status')
+  const nameField = nameForm.elements.namedItem('name')
   const onIphone = /iPhone|iPod|iPad/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
@@ -71,8 +74,11 @@
   let active = false
   let busy = false
 
-  const request = async (path, method) => {
-    const response = await fetch('/admin/api/quick-upload-' + path, { method })
+  const request = async (path, method, body) => {
+    const response = await fetch('/admin/api/quick-upload-' + path, {
+      method,
+      ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.error || '暂时无法连接画册，请稍后再试。')
     return data
@@ -102,6 +108,22 @@
 
   panel.addEventListener('toggle', () => {
     if (panel.open) updateStatus()
+  })
+  nameForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const save = nameForm.querySelector('button')
+    if (save.disabled) return
+    save.disabled = nameField.disabled = true
+    nameStatus.textContent = '正在保存名称…'
+    try {
+      const data = await request('name', 'PATCH', { name: nameField.value })
+      nameField.value = data.name
+      nameStatus.textContent = '名称已保存。'
+    } catch (error) {
+      nameStatus.textContent = error.message
+    } finally {
+      save.disabled = nameField.disabled = false
+    }
   })
   connect.addEventListener('click', () => run(async () => {
     const { handoffUrl, qrSvg } = await request('pairing', 'POST')

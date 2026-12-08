@@ -146,7 +146,6 @@ def shortcut():
     images = output(images_id, "Images")
     count_result = output(count, "Count")
     return {
-        "WFWorkflowName": "画册快捷上传",
         "WFWorkflowClientVersion": "2605.0.4",
         "WFWorkflowMinimumClientVersion": 900,
         "WFWorkflowIcon": {"WFWorkflowIconStartColor": 463140863, "WFWorkflowIconGlyphNumber": 59511},

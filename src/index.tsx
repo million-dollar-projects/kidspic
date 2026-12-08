@@ -5,7 +5,7 @@ import { renderSVG } from 'uqr'
 import { Layout } from './layout'
 import { Artbook } from './Artbook'
 import { ArtbookUpload } from './ArtbookUpload'
-import { IphoneShortcutSetup } from './IphoneShortcutSetup'
+import { defaultIphoneShortcutName, IphoneShortcutSetup } from './IphoneShortcutSetup'
 import { adminAuth, safeEqual } from './admin-auth'
 import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl, type R2BucketBinding } from './artbook-data'
 
@@ -28,12 +28,54 @@ const iphoneShortcutLink = (env: CloudflareBindings) => {
   return link && /^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(link) ? link : undefined
 }
 
-app.get('/admin', (c) => c.render(<ArtbookUpload />))
+const iphoneShortcutNameKey = 'kidspic-private/iphone-shortcut-name.txt'
+const shortcutNameLimit = 40
+const invalidShortcutName = /[\x00-\x1f\x7f\\/:*?"<>|]/
+const validShortcutName = (name: string) => name.length <= shortcutNameLimit && name.isWellFormed() && !invalidShortcutName.test(name)
 
-app.get('/iphone-upload', (c) => {
+const readIphoneShortcutName = async (bucket?: R2BucketBinding) => {
+  try {
+    const object = await bucket?.get(iphoneShortcutNameKey)
+    const name = (await object?.text?.())?.trim()
+    if (name && validShortcutName(name)) return name
+  } catch {
+    return defaultIphoneShortcutName
+  }
+  return defaultIphoneShortcutName
+}
+
+app.get('/admin', async (c) => c.render(<ArtbookUpload shortcutName={await readIphoneShortcutName(c.env.ARTBOOK_BUCKET)} />))
+
+app.patch('/admin/api/quick-upload-name', csrf(), async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: '暂时无法连接画册存储。' }, 503)
+  const body = await c.req.json().catch(() => null)
+  const name = typeof body?.name === 'string' ? body.name.trim() : null
+  if (name === null || !validShortcutName(name)) {
+    return c.json({ error: '名称最多 40 个字符，且不能包含斜杠等文件名特殊字符。' }, 400)
+  }
+
+  if (name) await bucket.put(iphoneShortcutNameKey, name)
+  else await bucket.delete(iphoneShortcutNameKey)
+  return c.json({ name: name || defaultIphoneShortcutName })
+})
+
+app.get('/iphone-upload', async (c) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
-  return c.render(<IphoneShortcutSetup shortcutLink={iphoneShortcutLink(c.env)} />)
+  return c.render(<IphoneShortcutSetup shortcutLink={iphoneShortcutLink(c.env)} shortcutName={await readIphoneShortcutName(c.env.ARTBOOK_BUCKET)} />)
+})
+
+app.get('/iphone-upload/download', async (c) => {
+  const file = await c.env.ASSETS?.fetch(new Request(new URL('/static/kidspic-upload.shortcut', c.req.url)))
+  if (!file?.ok || !file.body) return c.notFound()
+  const name = await readIphoneShortcutName(c.env.ARTBOOK_BUCKET)
+  const filename = encodeURIComponent(name + '.shortcut').replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
+  return new Response(file.body, { headers: {
+    'Cache-Control': 'no-store',
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="KidsPic.shortcut"; filename*=UTF-8''${filename}`,
+  } })
 })
 
 app.get('/admin/api/status', async (c) => {
