@@ -1,6 +1,6 @@
 import { jsx } from 'hono/jsx'
 
-export const ArtbookUpload = ({ quickUploadUrl }: { quickUploadUrl: string }) => (
+export const ArtbookUpload = ({ shortcutLink }: { shortcutLink?: string }) => (
   <div class="admin-page">
     <header class="admin-header">
       <a class="admin-brand" href="/admin">
@@ -50,24 +50,22 @@ export const ArtbookUpload = ({ quickUploadUrl }: { quickUploadUrl: string }) =>
               <button id="upload-submit" class="admin-button admin-primary" type="button" disabled>上传到画册 <span aria-hidden="true">→</span></button>
             </div>
 
-            <details id="quick-upload" class="quick-upload" data-upload-url={quickUploadUrl}>
+            <details id="quick-upload" class="quick-upload">
               <summary>iPhone 快捷上传</summary>
               <p>在 iPhone 相册里分享一张照片，即可直接加入公开画册。</p>
               <div class="quick-upload-actions">
-                <button id="quick-upload-generate" class="admin-button" type="button" disabled>生成安装配置</button>
-                <a class="admin-button admin-primary" href="/static/kidspic-upload.shortcut" download="上传到画册.shortcut">添加快捷指令</a>
+                {shortcutLink
+                  ? <a class="admin-button admin-primary" href={shortcutLink} target="_blank" rel="noopener noreferrer">在 iCloud 添加</a>
+                  : <a class="admin-button admin-primary" href="/static/kidspic-upload.shortcut" download="画册快捷上传.shortcut">添加快捷指令</a>}
+                <button id="quick-upload-connect" class="admin-button" type="button" disabled>连接当前画册</button>
+                <a id="quick-upload-open" class="admin-button" hidden>打开快捷指令</a>
                 <button id="quick-upload-revoke" class="admin-button" type="button" hidden>撤销令牌</button>
               </div>
               <p id="quick-upload-status" role="status" />
-              <div id="quick-upload-token-row" class="quick-upload-token" hidden>
-                <label for="quick-upload-token">安装配置（仅本次显示）</label>
-                <input id="quick-upload-token" type="text" readonly autocomplete="off" spellcheck="false" />
-                <button id="quick-upload-copy" class="admin-button" type="button">复制配置</button>
-              </div>
               <ol>
-                <li>在 iPhone 打开本页，生成并复制安装配置。</li>
-                <li>点「添加快捷指令」。如果 Safari 下载了文件，打开下载的文件，按提示粘贴配置。</li>
-                <li>以后在相册选一张图，点「分享 → 上传到画册」。</li>
+                <li>{shortcutLink ? '在 iPhone 打开 iCloud 链接，添加快捷指令。' : '在 iPhone 点「添加快捷指令」，打开下载的文件。'}</li>
+                <li>回到此页，点「连接当前画册」，在快捷指令中确认。</li>
+                <li>以后在相册选一张图，点「分享 → 画册快捷上传」。</li>
               </ol>
             </details>
           </section>

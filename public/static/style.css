@@ -1011,18 +1011,7 @@ h1 { font-family: var(--f-child); }
 .quick-upload ol { padding-inline-start: 22px; }
 .quick-upload li + li { margin-top: 6px; }
 .quick-upload-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.quick-upload-token { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 12px; }
 .quick-upload [hidden] { display: none; }
-.quick-upload-token label { grid-column: 1 / -1; font-size: 13px; }
-.quick-upload-token input {
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--admin-border);
-  border-radius: 6px;
-  background: var(--admin-surface);
-  color: var(--admin-ink);
-  font-size: 16px;
-}
 .upload-list { display: grid; gap: 10px; }
 .upload-list:not(:empty) { margin-bottom: 14px; }
 .upload-item {

@@ -79,6 +79,7 @@ export type CloudflareBindings = {
   ARTBOOK_BUCKET?: R2BucketBinding
   UPLOAD_PASSWORD?: string
   ADMIN_SETUP_KEY?: string
+  IPHONE_SHORTCUT_ICLOUD_URL?: string
   ARTBOOK_KICKER?: string
   ARTBOOK_EYEBROW?: string
   ARTBOOK_TITLE?: string

@@ -2,63 +2,68 @@
   const panel = document.querySelector('#quick-upload')
   if (!panel) return
 
-  const generate = panel.querySelector('#quick-upload-generate')
+  const connect = panel.querySelector('#quick-upload-connect')
+  const open = panel.querySelector('#quick-upload-open')
   const revoke = panel.querySelector('#quick-upload-revoke')
-  const copy = panel.querySelector('#quick-upload-copy')
   const status = panel.querySelector('#quick-upload-status')
-  const tokenRow = panel.querySelector('#quick-upload-token-row')
-  const tokenField = panel.querySelector('#quick-upload-token')
 
-  let active = null
+  let active = false
   let busy = false
 
-  const update = async (method, message) => {
+  const request = async (path, method) => {
+    const response = await fetch('/admin/api/quick-upload-' + path, { method })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || '暂时无法连接画册，请稍后再试。')
+    return data
+  }
+
+  const run = async (work) => {
     if (busy) return
     busy = true
-    generate.disabled = revoke.disabled = true
+    connect.disabled = revoke.disabled = true
     status.textContent = '正在处理…'
     try {
-      const response = await fetch('/admin/api/quick-upload-token', { method })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        throw new Error(data.error || '暂时无法管理上传令牌，请稍后重试。')
-      }
-      active = data.active
-      if (method === 'POST') tokenField.value = JSON.stringify({ url: panel.dataset.uploadUrl, token: data.token })
-      if (method !== 'POST') tokenField.value = ''
-      tokenRow.hidden = !tokenField.value
-      status.textContent = message || (active ? '上传令牌已启用。' : '尚未生成安装配置。')
+      await work()
     } catch (error) {
       status.textContent = error.message
     } finally {
       busy = false
-      generate.disabled = revoke.disabled = false
-      generate.textContent = active ? '重新生成安装配置' : '生成安装配置'
+      connect.disabled = revoke.disabled = false
       revoke.hidden = !active
     }
   }
 
+  const updateStatus = () => run(async () => {
+    const data = await request('token', 'GET')
+    active = data.active
+    status.textContent = active ? '快捷上传已启用。' : '尚未连接快捷指令。'
+  })
+
   panel.addEventListener('toggle', () => {
-    if (panel.open) update('GET')
+    if (panel.open) updateStatus()
   })
-  generate.addEventListener('click', () => {
-    if (active !== false && !window.confirm('生成新令牌后，手机里的旧令牌会立即失效。继续吗？')) return
-    update('POST', '请先复制配置，再添加快捷指令。')
-  })
+  connect.addEventListener('click', () => run(async () => {
+    const { pairingUrl, code } = await request('pairing', 'POST')
+    const link = new URL('shortcuts://run-shortcut')
+    link.searchParams.set('name', '画册快捷上传')
+    link.searchParams.set('input', 'text')
+    link.searchParams.set('text', JSON.stringify({ pairingUrl, code }))
+    open.href = link.href
+    open.hidden = false
+    status.textContent = '如果没有自动打开，请点「打开快捷指令」。'
+    open.click()
+  }))
   revoke.addEventListener('click', () => {
-    if (window.confirm('撤销后，已配置的快捷指令将无法上传。继续吗？')) {
-      update('DELETE', '令牌已撤销。')
-    }
+    if (!window.confirm('撤销后，已连接的快捷指令将无法上传。继续吗？')) return
+    run(async () => {
+      await request('token', 'DELETE')
+      active = false
+      open.hidden = true
+      open.removeAttribute('href')
+      status.textContent = '快捷上传已撤销。'
+    })
   })
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(tokenField.value)
-      status.textContent = '已复制。请在添加快捷指令时粘贴。'
-    } catch {
-      tokenField.focus()
-      tokenField.select()
-      status.textContent = '配置已选中，请手动复制。'
-    }
+  window.addEventListener('pageshow', () => {
+    if (panel.open) updateStatus()
   })
-  if (panel.open) update('GET')
 })()
