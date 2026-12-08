@@ -12,8 +12,7 @@
   },
   "r2_buckets": [
     {
-      "binding": "ARTBOOK_BUCKET",
-      "bucket_name": "kidspic-artbook"
+      "binding": "ARTBOOK_BUCKET"
     }
   ],
   "vars": {

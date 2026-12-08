@@ -1,6 +1,6 @@
 # R2 画册数据
 
-KidsPic 使用 Cloudflare Workers 的 `ARTBOOK_BUCKET` R2 binding。默认 bucket 名为 `kidspic-artbook`；Deploy to Cloudflare 会依据 `wrangler.jsonc` 为部署者创建并绑定自己的 bucket。
+KidsPic 使用 Cloudflare Workers 的 `ARTBOOK_BUCKET` R2 绑定。公共配置不指定 `bucket_name`，Wrangler 会沿用目标 Worker 上已有的同名 R2 绑定。每个部署者可以独立选择自己的桶。
 
 ## 对象目录
 
@@ -21,10 +21,10 @@ artbook/
 
 ## 手动创建 bucket
 
-使用手动 Wrangler 部署时，先创建 R2 bucket：
+首次手动部署时，Wrangler 可以自动配置 R2。如果需要预先指定一个桶，可创建它，在自己的部署配置中给 `ARTBOOK_BUCKET` 添加同名的 `bucket_name` 后部署：
 
 ```bash
-pnpm exec wrangler r2 bucket create kidspic-artbook
+pnpm exec wrangler r2 bucket create <桶名>
 pnpm run deploy
 ```
 

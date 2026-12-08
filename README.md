@@ -11,7 +11,7 @@
 在一键部署页面：
 
 1. 登录或创建 GitHub 与 Cloudflare 账号，并授权 Cloudflare 读取 GitHub。
-2. 选择自己的仓库名和 Worker 名。在 **Select R2 bucket** 下拉框中选择已有存储桶，或用 **+ Create new** 让 Cloudflare 创建存储桶。项目配置中的默认桶名是 `kidspic-artbook`。
+2. 选择自己的仓库名和 Worker 名。在 **Select R2 bucket** 下拉框中选择已有存储桶，或用 **+ Create new** 让 Cloudflare 创建存储桶。
 3. 填写封面小字、眉题、主标题、副标题、年份和署名。`UPLOAD_PASSWORD` 可选，留空即可在网页设置。
 4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址并访问 `/admin`。如果后台尚无密码，输入并确认密码后点击「设置密码」。请在分享站点前完成这一步。
 
@@ -23,7 +23,7 @@
 
 ### 自动部署时固定使用自己的 R2 桶
 
-GitHub 自动部署会按构建配置重新绑定 R2。若要让已有 Worker 始终使用同一个桶，在该 Worker 的 **设置 → 构建 → 变量和机密** 中，给生产构建添加普通变量 `ARTBOOK_BUCKET_NAME`，值填写已有的 R2 桶名，并确认部署命令为 `pnpm run deploy`。下一次构建会把 `ARTBOOK_BUCKET` 绑定到该桶。未设置此变量时，构建沿用 `wrangler.jsonc` 中的桶名。
+仓库只声明 `ARTBOOK_BUCKET` 绑定名。使用 `pnpm run deploy` 时，Wrangler 会沿用目标 Worker 已有的同名 R2 绑定。若当前绑定指向了别的桶，在 Cloudflare 的 **Bindings → Production** 中把 `ARTBOOK_BUCKET` 改到你要使用的桶，再部署此版本。
 
 ## 本地开发
 
@@ -43,7 +43,7 @@ pnpm install
 pnpm run deploy
 ```
 
-首次部署按 Wrangler 提示登录 Cloudflare。先在该账号创建 R2 bucket：`pnpm exec wrangler r2 bucket create kidspic-artbook`。如果已有 bucket，可将 `wrangler.jsonc` 的 `bucket_name` 改为对应名称。部署后可在 `/admin` 设置密码，也可用以下命令指定密码：
+首次部署按 Wrangler 提示登录 Cloudflare。新 Worker 可由 Wrangler 自动创建 R2 桶。如果首次手动部署时要指定现有桶，可以在自己的部署仓库给 `ARTBOOK_BUCKET` 添加 `bucket_name`。部署后可在 `/admin` 设置密码，也可用以下命令指定密码：
 
 ```bash
 pnpm exec wrangler secret put UPLOAD_PASSWORD
