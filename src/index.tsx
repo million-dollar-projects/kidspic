@@ -197,16 +197,17 @@ app.post('/admin/api/cover', async (c) => {
 
 const maxArtworkBytes = 30 * 1024 * 1024
 
-const saveArtworkUpload = async (c: Context, bucket: R2BucketBinding, source: 'web' | 'shortcut') => {
-  const body = await c.req.formData().catch(() => null)
+const uploadError = (c: Context, message: string, status: 400 | 401 | 413 | 415 | 503) => c.json({ error: message, message }, status)
+
+const saveArtworkUpload = async (c: Context, bucket: R2BucketBinding, body: FormData | null, source: 'web' | 'shortcut') => {
   const file = body?.get('file')
   if (!(file instanceof File) || (source === 'shortcut' && body?.getAll('file').length !== 1)) {
-    return c.json({ error: '请选择一张图片。' }, 400)
+    return uploadError(c, '请选择一张图片。', 400)
   }
-  if (file.size === 0 || file.size > maxArtworkBytes) return c.json({ error: '图片必须大于 0 且不超过 30 MB。' }, 400)
+  if (file.size === 0 || file.size > maxArtworkBytes) return uploadError(c, '图片必须大于 0 且不超过 30 MB。', 400)
 
   const extension = uploadContentTypes[file.type]
-  if (!extension) return c.json({ error: '仅支持 JPG、PNG、WebP、AVIF 和 GIF。' }, 415)
+  if (!extension) return uploadError(c, '仅支持 JPG、PNG、WebP、AVIF 和 GIF。', 415)
 
   const metadata = source === 'web' ? body : null
   const title = safeFilenamePart(String(metadata?.get('title') ?? ''), 60)
@@ -237,6 +238,7 @@ const saveArtworkUpload = async (c: Context, bucket: R2BucketBinding, source: 'w
 
   return c.json({
     ok: true,
+    ...(source === 'shortcut' ? { message: '已加入画册' } : {}),
     no: order,
     key,
     url: `/artbook/media/${encodeURIComponent(filename)}`,
@@ -246,7 +248,7 @@ const saveArtworkUpload = async (c: Context, bucket: R2BucketBinding, source: 'w
 app.post('/admin/api/images', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
-  return saveArtworkUpload(c, bucket, 'web')
+  return saveArtworkUpload(c, bucket, await c.req.formData().catch(() => null), 'web')
 })
 
 const quickUploadTokenKey = 'kidspic-private/quick-upload-token.sha256'
@@ -277,30 +279,30 @@ app.delete('/admin/api/quick-upload-token', csrf(), async (c) => {
 
 app.post('/api/quick-upload', async (c, next) => {
   c.header('Cache-Control', 'no-store')
-  const token = /^Bearer ([a-f0-9]{64})$/i.exec(c.req.header('Authorization') ?? '')?.[1]
-  if (!token) return c.json({ error: '请在快捷指令中填入上传令牌。' }, 401)
-  try {
-    const bucket = c.env.ARTBOOK_BUCKET
-    if (!bucket) return c.json({ error: unavailableUpload }, 503)
-    const stored = await bucket.get(quickUploadTokenKey)
-    const digest = await stored?.text?.()
-    if (!digest || !safeEqual(digest, await digestToken(token))) {
-      return c.json({ error: '上传令牌无效或已撤销，请在画册后台重新生成。' }, 401)
-    }
-  } catch {
-    return c.json({ error: unavailableUpload }, 503)
-  }
   return next()
 }, bodyLimit({
   maxSize: maxArtworkBytes + 64 * 1024,
-  onError: (c) => c.json({ error: '一次只能上传一张不超过 30 MB 的图片。' }, 413),
+  onError: (c) => uploadError(c, '一次只能上传一张不超过 30 MB 的图片。', 413),
 }), async (c) => {
+  const authorization = c.req.header('Authorization')
+  const body = await c.req.formData().catch(() => null)
+  const token = authorization === undefined
+    ? body?.get('token')
+    : /^Bearer ([a-f0-9]{64})$/i.exec(authorization)?.[1]
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
+    return uploadError(c, '请在快捷指令中填入有效的安装配置。', 401)
+  }
   const bucket = c.env.ARTBOOK_BUCKET
-  if (!bucket) return c.json({ error: unavailableUpload }, 503)
+  if (!bucket) return uploadError(c, unavailableUpload, 503)
   try {
-    return await saveArtworkUpload(c, bucket, 'shortcut')
+    const stored = await bucket.get(quickUploadTokenKey)
+    const digest = await stored?.text?.()
+    if (!digest || !safeEqual(digest, await digestToken(token))) {
+      return uploadError(c, '上传令牌无效或已撤销，请在画册后台重新生成安装配置。', 401)
+    }
+    return await saveArtworkUpload(c, bucket, body, 'shortcut')
   } catch {
-    return c.json({ error: unavailableUpload }, 503)
+    return uploadError(c, unavailableUpload, 503)
   }
 })
 

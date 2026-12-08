@@ -1023,7 +1023,6 @@ h1 { font-family: var(--f-child); }
   color: var(--admin-ink);
   font-size: 16px;
 }
-.quick-upload-url { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .upload-list { display: grid; gap: 10px; }
 .upload-list:not(:empty) { margin-bottom: 14px; }
 .upload-item {
