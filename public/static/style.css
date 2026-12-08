@@ -844,7 +844,7 @@ h1 { font-family: var(--f-child); }
 .admin-panel-heading h2 { margin: 0; font-size: 19px; line-height: 1.35; }
 .admin-panel-heading p { font-size: 13px; }
 .admin-page :is(a, button, input, textarea):focus-visible,
-.admin-panel:focus-visible,
+.admin-page :is(.admin-panel, .order-sheet):focus-visible,
 .admin-page label:focus-within:is(.photo-picker, .cover-upload-button) {
   outline: 2px solid var(--admin-accent);
   outline-offset: 3px;
@@ -1052,25 +1052,90 @@ h1 { font-family: var(--f-child); }
 }
 .upload-remove:hover:not(:disabled) { text-decoration: underline; }
 
-.order-sheet { margin-top: 20px; }
-.order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 154px), 1fr)); gap: 12px; }
-.order-card {
+.order-sheet {
+  --order-ink: #24241f;
+  --order-paper: #f5f5ec;
+  --order-accent: #a75547;
+  --order-grid-line: rgb(81 145 143 / 12%);
   min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--admin-border);
-  border-radius: 12px;
+  margin-top: 40px;
+  padding: clamp(30px, 5vw, 78px);
+  color: var(--order-ink);
+  background-color: var(--order-paper);
+  background-image: linear-gradient(var(--order-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--order-grid-line) 1px, transparent 1px);
+  background-size: 14px 14px;
+  box-shadow: 0 0 0 14px #171715;
+  scroll-margin-top: 94px;
+}
+.order-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px 24px;
+  margin-bottom: clamp(30px, 4vw, 54px);
+}
+.order-eyebrow { color: var(--order-accent); font: 12px 'Courier New', monospace; letter-spacing: .18em; }
+.order-heading-row h2 { margin: 4px 0 0; font: 400 clamp(46px, 7vw, 100px)/1 'Courier New', monospace; letter-spacing: -.06em; }
+.order-heading-row p { margin: 18px 0 0; color: #625e54; font-size: 15px; }
+.order-save-wrap .admin-button {
+  min-height: 46px;
+  padding-inline: 20px;
+  border: 1px solid var(--order-ink);
+  border-radius: 0;
+  color: var(--order-paper);
+  background: var(--order-ink);
+}
+.order-save-wrap .admin-button:hover:not(:disabled) { background: #44443b; }
+.order-save-wrap .admin-button:disabled { opacity: .45; }
+.order-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: 42px clamp(12px, 1.65vw, 26px);
+}
+.order-card {
+  position: relative;
+  min-width: 0;
+  padding: clamp(5px, .55vw, 9px) clamp(5px, .55vw, 9px) 16px;
+  border: 1px dashed rgb(66 87 84 / 50%);
   cursor: grab;
 }
-.order-card.is-dragging { opacity: .5; }
-.order-card.is-drop-target { outline: 2px solid var(--admin-accent); }
-.order-photo-frame {
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  border-radius: 7px;
-  background: var(--admin-bg);
+.order-card::before, .order-card::after {
+  content: '⊕' / '';
+  position: absolute;
+  color: var(--order-accent);
+  font: 18px/1 'Courier New', monospace;
+  pointer-events: none;
 }
-.order-photo-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.order-card h3 { margin: 7px 0 0; font-size: 14px; }
+.order-card::before { top: -12px; left: -10px; }
+.order-card::after { right: -10px; bottom: -12px; }
+.order-card.is-dragging { opacity: .5; }
+.order-card.is-drop-target { outline: 2px solid var(--order-accent); }
+.order-photo-frame {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  padding: clamp(4px, .48vw, 8px);
+  background: #fffef8;
+  box-shadow: 2px 4px 8px rgb(30 28 22 / 20%);
+  transform: rotate(-.6deg);
+}
+.order-card:nth-child(3n+2) .order-photo-frame { transform: rotate(.7deg); }
+.order-card:nth-child(4n+3) .order-photo-frame { transform: rotate(-1deg); }
+.order-photo-frame::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 37%;
+  width: 26%;
+  height: clamp(15px, 1.65vw, 25px);
+  background: rgb(222 201 150 / 70%);
+  box-shadow: 0 1px 3px rgb(70 56 30 / 15%);
+  transform: rotate(-5deg);
+  pointer-events: none;
+}
+.order-photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.order-card h3 { margin: 10px 0 2px; font: 400 clamp(18px, 2vw, 30px)/1.2 'Courier New', monospace; }
 .order-title-button {
   display: block;
   width: 100%;
@@ -1086,23 +1151,22 @@ h1 { font-family: var(--f-child); }
   white-space: nowrap;
   cursor: pointer;
 }
-.order-title-button:hover { color: var(--admin-accent); text-decoration: underline; }
-.order-card p { margin: 0; color: var(--admin-muted); font-size: 12px; }
+.order-title-button:hover { text-decoration: underline dashed var(--order-accent); text-underline-offset: 3px; }
+.order-card p { margin: 0; color: #5d5c54; font: 13px/1.4 'Courier New', monospace; }
 .order-controls, .order-editor-actions { display: flex; gap: 5px; margin-top: 8px; }
 .order-controls button, .order-editor-actions button {
   min-height: 36px;
   padding: 4px 7px;
-  border: 1px solid var(--admin-border);
-  border-radius: 6px;
-  color: var(--admin-ink);
-  background: var(--admin-surface);
+  border: 1px solid #aaa99d;
+  color: var(--order-ink);
+  background: #f8f7ee;
   font: inherit;
   cursor: pointer;
 }
 .order-controls button { flex: 1; min-width: 0; }
 .order-card button:disabled, .upload-item button:disabled { opacity: .5; cursor: default; }
-.order-controls button:hover:not(:disabled), .order-editor-actions button:hover:not(:disabled) { background: var(--admin-bg); }
-.order-editor { display: grid; gap: 7px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--admin-border); }
+.order-controls button:hover:not(:disabled), .order-editor-actions button:hover:not(:disabled) { background: #eae8db; }
+.order-editor { display: grid; gap: 7px; margin-top: 12px; padding: 8px; border: 1px solid #b8b4a5; background: #fffef8; }
 .order-editor[hidden] { display: none; }
 .order-editor-actions { flex-wrap: wrap; }
 .order-card :is(.order-delete, .order-editor-message) { color: var(--admin-error); }
@@ -1110,21 +1174,25 @@ h1 { font-family: var(--f-child); }
   display: grid;
   grid-column: 1 / -1;
   place-items: center;
-  min-height: 94px;
+  min-height: 128px;
   margin: 0;
   padding: 14px;
-  border: 1px dashed var(--admin-border);
-  border-radius: 9px;
-  color: var(--admin-muted);
+  border: 1px dashed #aaa99d;
+  color: #5d5c54;
   text-align: center;
 }
 
+@media (max-width: 1250px) {
+  .order-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 1080px) {
   .admin-layout { grid-template-columns: 166px minmax(0, 1fr); }
   .admin-panel { padding: 17px; }
   .cover-upload-row { grid-template-columns: 52px minmax(0, 1fr); }
   .cover-upload-row img { width: 52px; height: 52px; }
   .cover-upload-button { grid-column: 2; justify-self: start; }
+  .order-sheet { padding-inline: clamp(26px, 4vw, 44px); }
+  .order-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 880px) {
   .admin-layout { display: block; }
@@ -1139,12 +1207,15 @@ h1 { font-family: var(--f-child); }
   }
   .admin-content { padding-top: 25px; }
   .admin-panel { scroll-margin-top: 132px; }
+  .order-sheet { scroll-margin-top: 144px; }
 }
 @media (max-width: 700px) {
   .admin-header { padding-inline: 16px; }
   .admin-content { padding-inline: 14px; }
   .admin-workspace { grid-template-columns: 1fr; gap: 14px; }
-  .order-sheet { margin-top: 14px; }
+  .order-sheet { margin-top: 26px; padding: 23px 16px; box-shadow: 0 0 0 6px #171715; }
+  .order-heading-row { align-items: start; gap: 12px; }
+  .order-heading-row p { margin-top: 12px; font-size: 13px; }
   .admin-nav a { gap: 5px; justify-content: center; flex: 1; padding-inline: 5px; }
   .admin-panel-heading { margin-bottom: 14px; }
   .admin-page :is(.album-settings-grid, .upload-fields, .order-editor) :is(input, textarea) {
@@ -1152,7 +1223,7 @@ h1 { font-family: var(--f-child); }
     font-size: 16px;
   }
   .admin-button, .admin-logout, .order-controls button, .order-editor-actions button, .upload-remove { min-height: 44px; }
-  .order-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .order-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
 }
 @media (max-width: 420px) {
   .admin-panel { padding: 14px; }

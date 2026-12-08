@@ -80,9 +80,9 @@ export const ArtbookUpload = () => (
           </section>
         </div>
 
-        <section id="artwork-library" class="admin-panel order-sheet" aria-labelledby="order-heading" tabindex="-1">
-          <div class="admin-panel-heading">
-            <div><h2 id="order-heading">画作列表</h2><p>点击作品标题编辑信息，拖动卡片或使用箭头调整顺序。</p></div>
+        <section id="artwork-library" class="order-sheet" aria-labelledby="order-heading" tabindex="-1">
+          <div class="order-heading-row">
+            <div><span class="order-eyebrow" lang="en">ARTBOOK / COLLECTION</span><h2 id="order-heading">画作列表</h2><p>拖动照片或使用下方箭头调整顺序，点击作品标题编辑信息。</p></div>
             <div class="order-save-wrap"><span id="order-message" role="status" /><button id="order-save" class="admin-button" type="button" disabled>保存顺序</button></div>
           </div>
           <div id="order-grid" class="order-grid" aria-live="polite"><p class="order-empty">正在读取画作…</p></div>
