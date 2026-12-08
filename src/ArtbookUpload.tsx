@@ -1,6 +1,6 @@
 import { jsx } from 'hono/jsx'
 
-export const ArtbookUpload = () => (
+export const ArtbookUpload = ({ quickUploadUrl }: { quickUploadUrl: string }) => (
   <div class="admin-page">
     <header class="admin-header">
       <a class="admin-brand" href="/admin">
@@ -49,6 +49,28 @@ export const ArtbookUpload = () => (
               <p id="upload-summary" role="status">尚未选择照片</p>
               <button id="upload-submit" class="admin-button admin-primary" type="button" disabled>上传到画册 <span aria-hidden="true">→</span></button>
             </div>
+
+            <details id="quick-upload" class="quick-upload">
+              <summary>iPhone 快捷上传</summary>
+              <p>在 iPhone 相册里分享一张照片，即可直接加入公开画册。</p>
+              <div class="quick-upload-actions">
+                <button id="quick-upload-generate" class="admin-button admin-primary" type="button" disabled>生成上传令牌</button>
+                <button id="quick-upload-revoke" class="admin-button" type="button" hidden>撤销令牌</button>
+              </div>
+              <p id="quick-upload-status" role="status" />
+              <div id="quick-upload-token-row" class="quick-upload-token" hidden>
+                <label for="quick-upload-token">上传令牌（仅本次显示）</label>
+                <input id="quick-upload-token" type="text" readonly autocomplete="off" spellcheck="false" />
+                <button id="quick-upload-copy" class="admin-button" type="button">复制令牌</button>
+              </div>
+              <ol>
+                <li>在 iPhone「快捷指令」中新建「上传到画册」，开启「在共享表单中显示」，接收类型选「图像」。添加「计数」，如果数量不等于 1，提示「请选择一张照片」并停止。</li>
+                <li>添加「转换图像」，输入选「快捷指令输入」，格式选 JPEG，并关闭「保留元数据」。</li>
+                <li>添加「获取 URL 内容」，填入下方网址，方法选 POST。添加请求头 <code>Authorization</code>，值填 <code>Bearer </code>（保留空格）再接上复制的令牌。请求体选「表单」，新增名为 <code>file</code> 的文件字段，值选上一步转换后的图像。</li>
+                <li>添加「获取字典值」，从响应中读取 <code>ok</code>。仅当其为真时显示通知「已加入画册」，否则显示响应的 <code>error</code>。保存后，在相册中分享一张照片试用。</li>
+              </ol>
+              <p class="quick-upload-url"><span>上传网址</span><code>{quickUploadUrl}</code></p>
+            </details>
           </section>
 
           <section id="album-settings" class="admin-panel" aria-labelledby="album-settings-heading" tabindex="-1">
@@ -118,5 +140,6 @@ export const ArtbookUpload = () => (
     </template>
 
     <script src="/static/artbook-upload.js"></script>
+    <script src="/static/artbook-quick-upload.js"></script>
   </div>
 )

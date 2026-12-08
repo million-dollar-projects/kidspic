@@ -28,7 +28,7 @@ const hmac = async (secret: string, message: string) => {
 
 const signUploadSession = async (secret: string, expires: number) => `${expires}.${await hmac(secret, String(expires))}`
 
-const safeEqual = (left: string, right: string) => {
+export const safeEqual = (left: string, right: string) => {
   const length = Math.max(left.length, right.length)
   let difference = left.length ^ right.length
   for (let index = 0; index < length; index += 1) {

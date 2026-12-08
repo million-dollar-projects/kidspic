@@ -1,9 +1,11 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { csrf } from 'hono/csrf'
 import { Layout } from './layout'
 import { Artbook } from './Artbook'
 import { ArtbookUpload } from './ArtbookUpload'
-import { adminAuth } from './admin-auth'
-import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl } from './artbook-data'
+import { adminAuth, safeEqual } from './admin-auth'
+import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl, type R2BucketBinding } from './artbook-data'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -19,7 +21,7 @@ app.get('/', async (c) => {
 app.get('/artbook', (c) => c.redirect('/'))
 app.get('/artbook/upload', (c) => c.redirect('/admin', 301))
 
-app.get('/admin', (c) => c.render(<ArtbookUpload />))
+app.get('/admin', (c) => c.render(<ArtbookUpload quickUploadUrl={new URL('/api/quick-upload', c.req.url).href} />))
 
 app.get('/admin/api/status', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
@@ -83,7 +85,7 @@ app.get('/admin/api/order', async (c) => {
     url: toMediaUrl(object.key),
     title: entries.get(object.key)?.title !== undefined
       ? (entries.get(object.key)?.title || '未命名画作')
-      : (object.customMetadata?.title || object.key.split('/').pop()?.replace(/\.[^.]+$/, '').replace(/^\d+(?:__|[-_. ])?/, '') || '未命名画作'),
+      : (object.customMetadata?.source === 'shortcut' ? '未命名画作' : object.customMetadata?.title || object.key.split('/').pop()?.replace(/\.[^.]+$/, '').replace(/^\d+(?:__|[-_. ])?/, '') || '未命名画作'),
     date: entries.get(object.key)?.date || object.customMetadata?.date || '',
     age: entries.get(object.key)?.age || object.customMetadata?.age || '',
   })) })
@@ -193,21 +195,23 @@ app.post('/admin/api/cover', async (c) => {
   return c.json({ ok: true, url: toMediaUrl(key) })
 })
 
-app.post('/admin/api/images', async (c) => {
-  const bucket = c.env.ARTBOOK_BUCKET
-  if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
+const maxArtworkBytes = 30 * 1024 * 1024
 
-  const body = await c.req.formData()
-  const file = body.get('file')
-  if (!(file instanceof File)) return c.json({ error: '请选择一张图片。' }, 400)
-  if (file.size === 0 || file.size > 30 * 1024 * 1024) return c.json({ error: '图片必须小于 30MB。' }, 400)
+const saveArtworkUpload = async (c: Context, bucket: R2BucketBinding, source: 'web' | 'shortcut') => {
+  const body = await c.req.formData().catch(() => null)
+  const file = body?.get('file')
+  if (!(file instanceof File) || (source === 'shortcut' && body?.getAll('file').length !== 1)) {
+    return c.json({ error: '请选择一张图片。' }, 400)
+  }
+  if (file.size === 0 || file.size > maxArtworkBytes) return c.json({ error: '图片必须大于 0 且不超过 30 MB。' }, 400)
 
   const extension = uploadContentTypes[file.type]
   if (!extension) return c.json({ error: '仅支持 JPG、PNG、WebP、AVIF 和 GIF。' }, 415)
 
-  const title = safeFilenamePart(String(body.get('title') ?? ''), 60)
-  const age = safeFilenamePart(String(body.get('age') ?? ''), 12)
-  const dateInput = String(body.get('date') ?? '')
+  const metadata = source === 'web' ? body : null
+  const title = safeFilenamePart(String(metadata?.get('title') ?? ''), 60)
+  const age = safeFilenamePart(String(metadata?.get('age') ?? ''), 12)
+  const dateInput = String(metadata?.get('date') ?? '')
   const date = /^\d{4}-\d{2}$/.test(dateInput) ? dateInput.replace('-', '.') : ''
   if (title && (!date || !age)) return c.json({ error: '填写标题时，也需要填写创作月份和年龄。' }, 400)
 
@@ -227,6 +231,7 @@ app.post('/admin/api/images', async (c) => {
       uploadedAt: new Date().toISOString(),
       originalName: safeFilenamePart(file.name, 80),
       ...(title ? { title, date, age } : {}),
+      ...(source === 'shortcut' ? { source } : {}),
     },
   })
 
@@ -236,6 +241,67 @@ app.post('/admin/api/images', async (c) => {
     key,
     url: `/artbook/media/${encodeURIComponent(filename)}`,
   })
+}
+
+app.post('/admin/api/images', async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
+  return saveArtworkUpload(c, bucket, 'web')
+})
+
+const quickUploadTokenKey = 'kidspic-private/quick-upload-token.sha256'
+const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+const digestToken = async (token: string) => toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))))
+const unavailableUpload = '暂时无法连接画册存储，请稍后再试。'
+
+app.get('/admin/api/quick-upload-token', async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: unavailableUpload }, 503)
+  return c.json({ active: Boolean(await bucket.get(quickUploadTokenKey)) })
+})
+
+app.post('/admin/api/quick-upload-token', csrf(), async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: unavailableUpload }, 503)
+  const token = toHex(crypto.getRandomValues(new Uint8Array(32)))
+  await bucket.put(quickUploadTokenKey, await digestToken(token))
+  return c.json({ active: true, token })
+})
+
+app.delete('/admin/api/quick-upload-token', csrf(), async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: unavailableUpload }, 503)
+  await bucket.delete(quickUploadTokenKey)
+  return c.json({ active: false })
+})
+
+app.post('/api/quick-upload', async (c, next) => {
+  c.header('Cache-Control', 'no-store')
+  const token = /^Bearer ([a-f0-9]{64})$/i.exec(c.req.header('Authorization') ?? '')?.[1]
+  if (!token) return c.json({ error: '请在快捷指令中填入上传令牌。' }, 401)
+  try {
+    const bucket = c.env.ARTBOOK_BUCKET
+    if (!bucket) return c.json({ error: unavailableUpload }, 503)
+    const stored = await bucket.get(quickUploadTokenKey)
+    const digest = await stored?.text?.()
+    if (!digest || !safeEqual(digest, await digestToken(token))) {
+      return c.json({ error: '上传令牌无效或已撤销，请在画册后台重新生成。' }, 401)
+    }
+  } catch {
+    return c.json({ error: unavailableUpload }, 503)
+  }
+  return next()
+}, bodyLimit({
+  maxSize: maxArtworkBytes + 64 * 1024,
+  onError: (c) => c.json({ error: '一次只能上传一张不超过 30 MB 的图片。' }, 413),
+}), async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: unavailableUpload }, 503)
+  try {
+    return await saveArtworkUpload(c, bucket, 'shortcut')
+  } catch {
+    return c.json({ error: unavailableUpload }, 503)
+  }
 })
 
 app.get('/artbook/media/*', async (c) => {
