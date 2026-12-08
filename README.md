@@ -12,8 +12,8 @@
 
 1. 登录或创建 GitHub 与 Cloudflare 账号，并授权 Cloudflare 读取 GitHub。
 2. 选择自己的仓库名和 Worker 名。在 **Select R2 bucket** 下拉框中选择已有存储桶，或用 **+ Create new** 让 Cloudflare 创建存储桶。项目配置中的默认桶名是 `kidspic-artbook`。
-3. 填写封面小字、眉题、主标题、副标题、年份和署名。部署时可以直接填写 `UPLOAD_PASSWORD`，也可以用 `openssl rand -hex 32` 生成并填写 `ADMIN_SETUP_KEY`，部署后再从网页设置密码。
-4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址并访问 `/admin`。如果只设置了 `ADMIN_SETUP_KEY`，首次访问会提示输入设置密钥、新密码及确认密码。
+3. 填写封面小字、眉题、主标题、副标题、年份和署名。`UPLOAD_PASSWORD` 可选，留空即可在网页设置。
+4. 完成部署后打开 Cloudflare 提供的 `workers.dev` 地址并访问 `/admin`。如果后台尚无密码，输入并确认密码后点击「设置密码」。请在分享站点前完成这一步。
 
 首次部署时，Cloudflare 会把项目代码克隆到部署者自己的 GitHub 仓库，并在其账号中部署。每次向该仓库推送更新后会自动构建发布。Cloudflare 的 Deploy to Cloudflare 按钮适用于 Workers 应用；本项目因此使用 Workers，而不是 Pages。
 
@@ -26,7 +26,7 @@
 ```bash
 pnpm install
 cp .dev.vars.example .dev.vars
-# 编辑 .dev.vars 设置自己的 UPLOAD_PASSWORD
+# 可选：编辑 .dev.vars 预设 UPLOAD_PASSWORD，也可首次打开 /admin 时设置
 pnpm run dev
 ```
 
@@ -39,7 +39,7 @@ pnpm install
 pnpm run deploy
 ```
 
-首次部署按 Wrangler 提示登录 Cloudflare。先在该账号创建 R2 bucket：`pnpm exec wrangler r2 bucket create kidspic-artbook`。如果已有 bucket，可将 `wrangler.jsonc` 的 `bucket_name` 改为对应名称。然后设置后台密码：
+首次部署按 Wrangler 提示登录 Cloudflare。先在该账号创建 R2 bucket：`pnpm exec wrangler r2 bucket create kidspic-artbook`。如果已有 bucket，可将 `wrangler.jsonc` 的 `bucket_name` 改为对应名称。部署后可在 `/admin` 设置密码，也可用以下命令指定密码：
 
 ```bash
 pnpm exec wrangler secret put UPLOAD_PASSWORD
@@ -57,7 +57,7 @@ pnpm exec wrangler secret put UPLOAD_PASSWORD
 
 ### 从网页首次设置后台密码
 
-如果部署时未填写 `UPLOAD_PASSWORD`，在 Cloudflare 打开 Worker 的 **设置 → 变量和机密**，添加 `ADMIN_SETUP_KEY`，类型选 **Secret**，值用 `openssl rand -hex 32` 生成。回到 `/admin` 后输入这个密钥并设置后台密码。R2 保存带随机盐的密码校验值，设置表单随即关闭。请在 Worker 中保留 `ADMIN_SETUP_KEY`，后台会用它验证密码并签发登录会话。部署者也可以通过配置 `UPLOAD_PASSWORD` 直接设定或重置后台密码，它优先于网页设置的密码。
+尚无后台密码时，打开 `/admin` 并输入两遍新密码。第一次保存成功后，设置页会关闭，后续访问进入登录页。画册存储桶应保持私有，网站由 Worker 公开展示图片。已有密码的画册可照常登录，也可以通过 Worker 的 `UPLOAD_PASSWORD` Secret 指定生效密码。
 
 ## 内容格式
 

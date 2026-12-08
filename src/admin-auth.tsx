@@ -11,7 +11,8 @@ const uploadSessionSeconds = 7 * 24 * 60 * 60
 // Keep credentials outside artbook/, which is exposed through the public media route.
 const credentialKey = 'kidspic-private/admin-password-v1.json'
 const encoder = new TextEncoder()
-const unavailableMessage = '暂时无法读取后台设置。请确认 Worker 已绑定 R2 存储桶和所需的 Secret，再刷新页面。'
+const unavailableMessage = '暂时无法读取后台设置。请确认画册的 R2 存储桶可用，然后重试。'
+const legacyKeyMessage = '此画册曾使用设置密钥创建密码。请恢复原来的 ADMIN_SETUP_KEY，或通过 UPLOAD_PASSWORD 设置登录密码。'
 
 const toBase64Url = (bytes: Uint8Array) => {
   let value = ''
@@ -44,8 +45,11 @@ const hasValidUploadSession = async (token: string | undefined, secret: string) 
   return safeEqual(token, await signUploadSession(secret, expires))
 }
 
-const passwordDigest = (setupKey: string, password: string, salt: string) =>
-  hmac(setupKey, `kidspic-admin-password:${salt}:${password}`)
+const passwordDigest = async (password: string, salt: string) => {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
+  const digest = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 25_000 }, key, 256)
+  return toBase64Url(new Uint8Array(digest))
+}
 
 const readAdminAccess = async (env: CloudflareBindings) => {
   const configuredPassword = env.UPLOAD_PASSWORD?.trim()
@@ -53,28 +57,38 @@ const readAdminAccess = async (env: CloudflareBindings) => {
     return { kind: 'password', sessionKey: configuredPassword, verify: (password: string) => safeEqual(password, configuredPassword) } as const
   }
 
-  const setupKey = env.ADMIN_SETUP_KEY?.trim() ?? ''
-  const validSetupKey = /^[a-f0-9]{64}$/i.test(setupKey)
   const bucket = env.ARTBOOK_BUCKET
+  if (!bucket) return { kind: 'unavailable', message: unavailableMessage } as const
   try {
-    const object = await bucket?.get(credentialKey)
-    if (!object) return { kind: 'setup', setupKey: bucket && validSetupKey ? setupKey : '', hasBucket: Boolean(bucket) } as const
-    if (!object.text || !validSetupKey) return { kind: 'unavailable' } as const
-    const { salt, digest } = JSON.parse(await object.text())
+    const object = await bucket.get(credentialKey)
+    if (!object) return { kind: 'setup', bucket } as const
+    if (!object.text) return { kind: 'unavailable', message: unavailableMessage } as const
+    const { version, salt, digest, sessionKey } = JSON.parse(await object.text())
     if (typeof salt !== 'string' || !/^[a-z0-9_-]{22}$/i.test(salt) || typeof digest !== 'string' || !/^[a-z0-9_-]{43}$/i.test(digest)) {
-      return { kind: 'unavailable' } as const
+      return { kind: 'unavailable', message: unavailableMessage } as const
     }
+    if (version === 2 && typeof sessionKey === 'string' && /^[a-z0-9_-]{43}$/i.test(sessionKey)) {
+      return {
+        kind: 'password',
+        sessionKey,
+        verify: async (password: string) => password.length <= 128 && safeEqual(await passwordDigest(password, salt), digest),
+      } as const
+    }
+    if (version !== undefined) return { kind: 'unavailable', message: unavailableMessage } as const
+
+    const setupKey = env.ADMIN_SETUP_KEY?.trim() ?? ''
+    if (!/^[a-f0-9]{64}$/i.test(setupKey)) return { kind: 'unavailable', message: legacyKeyMessage } as const
     return {
       kind: 'password',
       sessionKey: await hmac(setupKey, `kidspic-admin-session:${salt}`),
-      verify: async (password: string) => password.length <= 128 && safeEqual(await passwordDigest(setupKey, password, salt), digest),
+      verify: async (password: string) => password.length <= 128 && safeEqual(await hmac(setupKey, `kidspic-admin-password:${salt}:${password}`), digest),
     } as const
   } catch {
-    return { kind: 'unavailable' } as const
+    return { kind: 'unavailable', message: unavailableMessage } as const
   }
 }
 
-const renderSetupError = (c: Context, props: Parameters<typeof ArtbookSetup>[0], status: 400 | 403 | 503) => {
+const renderSetupError = (c: Context, props: Parameters<typeof ArtbookSetup>[0], status: 400 | 503) => {
   c.status(status)
   return c.render(<ArtbookSetup {...props} />)
 }
@@ -87,52 +101,46 @@ adminAuth.use('*', async (c, next) => {
 adminAuth.get('/setup', async (c) => {
   const access = await readAdminAccess(c.env)
   if (access.kind === 'password') return c.redirect('/admin/login')
-  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: unavailableMessage }, 503)
-  return c.render(<ArtbookSetup ready={Boolean(access.setupKey)} hasBucket={access.hasBucket} />)
+  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: access.message }, 503)
+  return c.render(<ArtbookSetup />)
 })
 
 adminAuth.post('/setup', csrf(), async (c) => {
   const access = await readAdminAccess(c.env)
   if (access.kind === 'password') return c.redirect('/admin/login', 303)
-  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: unavailableMessage }, 503)
-  const bucket = c.env.ARTBOOK_BUCKET
-  if (!bucket || !access.setupKey) return renderSetupError(c, { hasBucket: access.hasBucket }, 503)
+  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: access.message }, 503)
 
   const body = await c.req.parseBody()
-  const setupKey = String(body.setupKey ?? '').trim()
-  if (setupKey.length !== 64 || !safeEqual(setupKey, access.setupKey)) {
-    return renderSetupError(c, { ready: true, error: "设置密钥不正确，请核对 Cloudflare 中的 ADMIN_SETUP_KEY。" }, 403)
+  const password = body.password
+  if (typeof password !== 'string' || password.trim().length < 12 || password.length > 128) {
+    return renderSetupError(c, { error: '请使用 12 至 128 个字符的密码。' }, 400)
   }
-
-  const password = String(body.password ?? '')
-  if (password.trim().length < 12 || password.length > 128) {
-    return renderSetupError(c, { ready: true, error: "请使用 12 至 128 个字符的密码。" }, 400)
-  }
-  if (password !== body.confirmPassword) return renderSetupError(c, { ready: true, error: "两次输入的密码不一致。" }, 400)
+  if (password !== body.confirmPassword) return renderSetupError(c, { error: '两次输入的密码不一致。' }, 400)
 
   try {
     const salt = toBase64Url(crypto.getRandomValues(new Uint8Array(16)))
-    const digest = await passwordDigest(setupKey, password, salt)
-    const saved = await bucket.put(credentialKey, JSON.stringify({ salt, digest }), {
+    const digest = await passwordDigest(password, salt)
+    const sessionKey = toBase64Url(crypto.getRandomValues(new Uint8Array(32)))
+    const saved = await access.bucket.put(credentialKey, JSON.stringify({ version: 2, salt, digest, sessionKey }), {
       onlyIf: new Headers({ 'If-None-Match': '*' }),
     })
     return c.redirect(saved ? '/admin/login?setup=complete' : '/admin/login', 303)
   } catch {
-    return renderSetupError(c, { ready: true, error: "暂时无法保存密码。请检查 R2 绑定，稍后再试。" }, 503)
+    return renderSetupError(c, { error: '暂时无法保存密码。请稍后再试。' }, 503)
   }
 })
 
 adminAuth.get('/login', async (c) => {
   const access = await readAdminAccess(c.env)
   if (access.kind === 'setup') return c.redirect('/admin/setup')
-  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: unavailableMessage }, 503)
+  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: access.message }, 503)
   return c.render(<ArtbookLogin setupComplete={c.req.query('setup') === 'complete'} />)
 })
 
 adminAuth.post('/login', async (c) => {
   const access = await readAdminAccess(c.env)
   if (access.kind === 'setup') return c.redirect('/admin/setup', 303)
-  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: unavailableMessage }, 503)
+  if (access.kind === 'unavailable') return renderSetupError(c, { unavailable: access.message }, 503)
   const body = await c.req.parseBody()
   if (!await access.verify(String(body.password ?? ''))) {
     c.status(401)
@@ -160,11 +168,9 @@ adminAuth.use('*', async (c, next) => {
   const apiRequest = url.pathname.startsWith('/admin/api/')
   const access = await readAdminAccess(c.env)
   if (access.kind === 'unavailable') {
-    return apiRequest ? c.json({ error: unavailableMessage }, 503) : renderSetupError(c, { unavailable: unavailableMessage }, 503)
+    return apiRequest ? c.json({ error: access.message }, 503) : renderSetupError(c, { unavailable: access.message }, 503)
   }
   if (access.kind === 'setup') {
-    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-    if (isLocal && !c.env.ADMIN_SETUP_KEY?.trim()) return next()
     return apiRequest ? c.json({ error: '请先设置后台密码。' }, 503) : c.redirect('/admin/setup')
   }
   if (await hasValidUploadSession(getCookie(c, uploadCookie), access.sessionKey)) return next()
