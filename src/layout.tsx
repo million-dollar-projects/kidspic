@@ -1,15 +1,22 @@
 import { jsxRenderer } from 'hono/jsx-renderer'
 
-export const Layout = jsxRenderer(({ children }) => {
+declare module 'hono' {
+  interface ContextRenderer {
+    (content: string | Promise<string>, props?: { title?: string; stylesheet?: string }): Response | Promise<Response>
+  }
+}
+
+export const Layout = jsxRenderer(({ children, title, stylesheet }) => {
   return (
     <html lang="zh-CN">
       <head>
         <meta charset="utf-8" />
-        <title>KidsPic · 儿童画册</title>
+        <title>{title ?? 'KidsPic · 儿童画册'}</title>
         <meta name="description" content="收藏与展示孩子的成长画作" />
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22 fill=%22%23a89cc4%22>❀</text></svg>" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="stylesheet" href="/static/style.css" />
+        {stylesheet && <link rel="stylesheet" href={stylesheet} />}
 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />

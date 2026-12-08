@@ -1,0 +1,175 @@
+.flow-view {
+  --flow-paper: #f7f4ec;
+  --flow-ink: #272d25;
+  --flow-muted: #596254;
+  --flow-border: #d8dacd;
+  --flow-gap: clamp(12px, 1.55vw, 24px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--flow-paper);
+  color: var(--flow-ink);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+.flow-header,
+.flow-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px var(--flow-gap);
+  padding-inline: var(--flow-gap);
+}
+
+.flow-header {
+  flex-wrap: wrap;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--flow-border);
+}
+
+.flow-header h1 {
+  margin: 0;
+  flex: 1 1 10ch;
+  font: 600 clamp(21px, 3vw, 34px)/1.15 var(--f-child);
+  overflow-wrap: anywhere;
+}
+
+.flow-header .artbook-view-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-header a,
+.flow-footer button,
+.flow-detail button {
+  display: inline-grid;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  padding: 0 15px;
+  background: #fffdf7;
+  color: #37513c;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.flow-view :is(a, button):hover { border-color: #788b76; }
+.flow-view :focus-visible { outline: 2px solid #426449; outline-offset: 3px; }
+
+.flow-canvas {
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  background-color: #efece2;
+}
+
+.flow-canvas:focus-visible { outline-offset: -3px; }
+.flow-canvas.can-drag { cursor: grab; touch-action: pinch-zoom; user-select: none; }
+.flow-canvas.is-dragging, .flow-canvas.is-dragging a { cursor: grabbing; }
+
+.flow-panels {
+  display: grid;
+  grid-template-columns: repeat(var(--panel-columns), calc(100cqi - 2 * var(--flow-gap)));
+  gap: var(--flow-gap);
+  width: max-content;
+  padding: var(--flow-gap);
+  align-items: start;
+}
+
+.flow-panel {
+  --columns: 4;
+  column-gap: var(--flow-gap);
+  column-count: min(var(--artwork-count), var(--columns));
+}
+
+.flow-card {
+  position: relative;
+  display: block;
+  break-inside: avoid;
+  margin-bottom: var(--flow-gap);
+  overflow: hidden;
+  border-radius: 6px;
+  background: #dddace;
+  box-shadow: 0 1px 3px #302a1e24, 0 5px 15px #302a1e13;
+  cursor: zoom-in;
+}
+
+.flow-card img {
+  display: block;
+  width: 100%;
+  max-height: min(72dvh, 640px);
+  aspect-ratio: auto 4 / 3;
+  object-fit: cover;
+  transition: transform .25s ease;
+}
+
+.flow-card-number {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  border-radius: 4px;
+  padding: 3px 7px;
+  background: #252820e6;
+  color: #fffdf7;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.flow-footer {
+  min-height: 54px;
+  border-top: 1px solid var(--flow-border);
+  color: var(--flow-muted);
+  font-size: 13px;
+}
+
+.flow-footer p { margin: 0; }
+.flow-footer .flow-count { margin-inline-start: auto; white-space: nowrap; }
+.flow-view [hidden] { display: none; }
+.flow-empty { align-self: center; justify-self: center; color: var(--flow-muted); }
+
+.flow-detail {
+  width: min(calc(100% - 24px), 1040px);
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 2.5vw, 24px);
+  border: 1px solid var(--flow-border);
+  border-radius: 14px;
+  background: var(--flow-paper);
+  color: var(--flow-ink);
+}
+
+.flow-detail::backdrop { background: #1c2119cc; }
+.flow-detail figure { margin: 0; }
+.flow-detail-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72dvh;
+  object-fit: contain;
+}
+
+.flow-detail figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.flow-detail h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.flow-detail p { margin: 4px 0 0; color: var(--flow-muted); }
+.flow-detail button { white-space: nowrap; }
+
+@media (max-width: 1099px) { .flow-panel { --columns: 3; } }
+@media (max-width: 639px) { .flow-panel { --columns: 2; } }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .flow-canvas:not(.is-dragging) .flow-card:hover img { transform: scale(1.03); }
+}

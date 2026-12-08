@@ -3,11 +3,11 @@ import { bodyLimit } from 'hono/body-limit'
 import { csrf } from 'hono/csrf'
 import { renderSVG } from 'uqr'
 import { Layout } from './layout'
-import { Artbook } from './Artbook'
+import { artbookViews } from './views'
 import { ArtbookUpload } from './ArtbookUpload'
 import { defaultIphoneShortcutName, IphoneShortcutSetup } from './IphoneShortcutSetup'
 import { adminAuth, safeEqual } from './admin-auth'
-import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl, type R2BucketBinding } from './artbook-data'
+import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, readManifest, toMediaUrl, type R2BucketBinding } from './artbook-data'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -15,10 +15,7 @@ app.use('*', Layout)
 
 app.route('/admin', adminAuth)
 
-app.get('/', async (c) => {
-  const artbook = await loadArtbook(c.env.ARTBOOK_BUCKET, { kicker: c.env.ARTBOOK_KICKER, eyebrow: c.env.ARTBOOK_EYEBROW, title: c.env.ARTBOOK_TITLE, description: c.env.ARTBOOK_DESCRIPTION, years: c.env.ARTBOOK_YEARS, signature: c.env.ARTBOOK_SIGNATURE })
-  return c.render(<Artbook artbook={artbook} />)
-})
+app.route('/', artbookViews)
 
 app.get('/artbook', (c) => c.redirect('/'))
 app.get('/artbook/upload', (c) => c.redirect('/admin', 301))

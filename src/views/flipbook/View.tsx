@@ -1,5 +1,6 @@
 import { jsx } from 'hono/jsx'
-import type { ArtbookData, Artwork } from './artbook-data'
+import type { ArtbookData, Artwork } from '../../artbook-data'
+import { ViewNavigation, type ArtbookViewProps } from '../ViewNavigation'
 
 const TitlePage = ({ artbook }: { artbook: ArtbookData }) => (
   <div class="title-leaf">
@@ -64,7 +65,7 @@ const ArtworkPage = ({ artwork, side }: { artwork: Artwork, side: 'left' | 'righ
   )
 }
 
-export const Artbook = ({ artbook }: { artbook: ArtbookData }) => {
+export const FlipbookView = ({ artbook, otherViews }: ArtbookViewProps) => {
   const contentPageCount = Math.max(1, artbook.artworks.length)
   const artworkSpreadCount = Math.max(1, Math.ceil(contentPageCount / 2))
 
@@ -74,7 +75,10 @@ export const Artbook = ({ artbook }: { artbook: ArtbookData }) => {
     <header class="artbook-topbar">
       <a class="artbook-brand" href="/">❀ <span>KidsPic</span></a>
       <span class="artbook-edition">THE ARTBOOK · {artbook.years}</span>
-      <a class="artbook-back" href="/admin">管理画册 <span>↗</span></a>
+      <div class="artbook-topbar-actions">
+        <ViewNavigation links={otherViews} />
+        <a class="artbook-back" href="/admin">管理画册 <span>↗</span></a>
+      </div>
     </header>
 
     {/* Desktop View (>= 769px): Original 3D PageFlip spread */}
@@ -132,6 +136,7 @@ export const Artbook = ({ artbook }: { artbook: ArtbookData }) => {
 
     {/* Mobile View (<= 768px): Native PageFlip book */}
     <div class="artbook-mobile-view">
+      <ViewNavigation links={otherViews} />
       <section class="mobile-book-container" aria-label={artbook.title}>
         <div class="mobile-flip-stage">
           <div class="mobile-flip-engine" id="mobile-flip-engine">

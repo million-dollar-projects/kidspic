@@ -208,7 +208,8 @@ export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<Ar
     description: defaults.description ?? fallbackArtbook.description,
     signature: defaults.signature ?? fallbackArtbook.signature,
   }
-  if (!bucket) return initialText
+  const emptyArtbook = { ...fallbackArtbook, ...initialText }
+  if (!bucket) return emptyArtbook
 
   let manifest: ArtbookManifest
   let images: R2ObjectInfo[]
@@ -216,7 +217,7 @@ export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<Ar
   try {
     [manifest, images] = await Promise.all([readManifest(bucket), listImages(bucket)])
   } catch {
-    return initialText
+    return emptyArtbook
   }
   const imageMap = new Map(images.flatMap((object) => [
     [object.key, object] as const,
