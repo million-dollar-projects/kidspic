@@ -1,20 +1,15 @@
-import { ViewNavigation, type ArtbookViewProps } from '../ViewNavigation'
+import type { ArtbookViewProps } from '../ViewNavigation'
 
 const artworksPerPanel = 12
 
-export const FlowView = ({ artbook, otherViews }: ArtbookViewProps) => {
+export const FlowView = ({ artbook }: ArtbookViewProps) => {
   const { artworks, title } = artbook
   const panelCount = Math.ceil(artworks.length / artworksPerPanel)
   const panels = Array.from({ length: panelCount }, (_, index) =>
     artworks.slice(index * artworksPerPanel, (index + 1) * artworksPerPanel))
 
   return (
-    <main class="flow-view">
-      <header class="flow-header">
-        <h1>{title}</h1>
-        <ViewNavigation links={otherViews} />
-      </header>
-
+    <main class="flow-view" aria-label={title}>
       {artworks.length > 0 ? (
         <>
           <section class="flow-canvas" aria-label="作品画布" tabindex={0}>
@@ -33,11 +28,6 @@ export const FlowView = ({ artbook, otherViews }: ArtbookViewProps) => {
               ))}
             </div>
           </section>
-          <footer class="flow-footer">
-            <p>拖动浏览 · 点开看大图</p>
-            <button type="button" class="flow-reset" hidden>回到起点</button>
-            <p class="flow-count">{artworks.length} 幅画作</p>
-          </footer>
           <dialog class="flow-detail" aria-labelledby="flow-detail-title">
             <figure>
               <div class="flow-detail-media">

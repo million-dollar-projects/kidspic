@@ -5,7 +5,7 @@
   --flow-border: #d8dacd;
   --flow-gap: clamp(12px, 1.55vw, 24px);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   background: var(--flow-paper);
@@ -13,36 +13,6 @@
   font: 14px/1.5 system-ui, sans-serif;
 }
 
-.flow-header,
-.flow-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px var(--flow-gap);
-  padding-inline: var(--flow-gap);
-}
-
-.flow-header {
-  flex-wrap: wrap;
-  padding-block: 12px;
-  border-bottom: 1px solid var(--flow-border);
-}
-
-.flow-header h1 {
-  margin: 0;
-  flex: 1 1 10ch;
-  font: 600 clamp(21px, 3vw, 34px)/1.15 var(--f-child);
-  overflow-wrap: anywhere;
-}
-
-.flow-header .artbook-view-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.flow-header a,
-.flow-footer button,
 .flow-detail button {
   display: inline-grid;
   min-height: 44px;
@@ -52,12 +22,11 @@
   padding: 0 15px;
   background: #fffdf7;
   color: #37513c;
-  text-decoration: none;
   font: inherit;
   cursor: pointer;
 }
 
-.flow-view :is(a, button):hover { border-color: #788b76; }
+.flow-detail button:hover { border-color: #788b76; }
 .flow-view :focus-visible { outline: 2px solid #426449; outline-offset: 3px; }
 
 .flow-canvas {
@@ -123,15 +92,6 @@
   pointer-events: none;
 }
 
-.flow-footer {
-  min-height: 54px;
-  border-top: 1px solid var(--flow-border);
-  color: var(--flow-muted);
-  font-size: 13px;
-}
-
-.flow-footer p { margin: 0; }
-.flow-footer .flow-count { margin-inline-start: auto; white-space: nowrap; }
 .flow-view [hidden] { display: none; }
 .flow-empty { align-self: center; justify-self: center; color: var(--flow-muted); }
 

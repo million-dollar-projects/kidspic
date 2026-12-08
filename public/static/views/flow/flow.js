@@ -1,7 +1,6 @@
 import { enablePan } from './pan.js'
 
 const canvas = document.querySelector('.flow-canvas')
-const reset = document.querySelector('.flow-reset')
 const detail = document.querySelector('.flow-detail')
 const media = detail.querySelector('.flow-detail-media')
 const title = detail.querySelector('h2')
@@ -9,15 +8,6 @@ const caption = detail.querySelector('.flow-detail-caption')
 const error = detail.querySelector('.flow-detail-error')
 const stopGlide = enablePan(canvas)
 canvas.classList.add('can-drag')
-
-canvas.addEventListener('scroll', () => {
-  reset.hidden = canvas.scrollLeft === 0 && canvas.scrollTop === 0
-}, { passive: true })
-reset.addEventListener('click', () => {
-  stopGlide()
-  canvas.scrollTo(0, 0)
-  canvas.focus({ preventScroll: true })
-})
 
 canvas.addEventListener('click', (event) => {
   const card = event.target.closest('.flow-card')

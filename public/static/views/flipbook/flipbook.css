@@ -39,7 +39,6 @@
 .artbook-brand { display: flex; gap: 10px; align-items: center; color: #657eab !important; }
 .artbook-brand:first-letter { font-size: 16px; }
 .artbook-edition { color: #b1aa9e; }
-.artbook-back { color: #817b70 !important; }
 .artbook-back span { margin-left: 5px; font-size: 14px; }
 .artbook-topbar-actions,
 .artbook-page .artbook-view-navigation {
@@ -48,16 +47,16 @@
   gap: 12px;
 }
 .artbook-page .artbook-view-navigation { flex-wrap: wrap; }
+.artbook-topbar-actions a,
 .artbook-page .artbook-view-navigation a {
-  display: grid;
+  display: inline-flex;
+  min-width: 44px;
   min-height: 44px;
-  place-items: center;
-  padding-inline: 14px;
-  border: 1px solid #c8cebe;
-  border-radius: 999px;
-  background: #f7f5ec;
-  color: #425a43;
-  font: 500 13px/1 system-ui, sans-serif;
+  align-items: center;
+  justify-content: center;
+  color: #817b70;
+  font: 10px/1 var(--f-en-mono);
+  letter-spacing: .16em;
   text-decoration: none;
 }
 
