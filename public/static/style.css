@@ -1012,6 +1012,14 @@ h1 { font-family: var(--f-child); }
 .quick-upload li + li { margin-top: 6px; }
 .quick-upload-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .quick-upload [hidden] { display: none; }
+.quick-upload-qr { margin-bottom: 10px; }
+.quick-upload-qr img { display: block; max-width: 100%; height: auto; background: #fff; }
+.iphone-shortcut-page { display: grid; place-items: start center; padding: 32px 16px; }
+.iphone-shortcut-card { width: min(100%, 440px); }
+.iphone-shortcut-card h1 { margin: 0 0 12px; font: 650 24px/1.3 system-ui, sans-serif; }
+.iphone-shortcut-card p { margin: 0 0 14px; }
+.iphone-shortcut-card p:last-child { margin-bottom: 0; }
+.iphone-shortcut-card p:empty, .iphone-shortcut-card [hidden] { display: none; }
 .upload-list { display: grid; gap: 10px; }
 .upload-list:not(:empty) { margin-bottom: 14px; }
 .upload-item {

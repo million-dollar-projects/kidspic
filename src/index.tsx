@@ -1,9 +1,11 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { csrf } from 'hono/csrf'
+import { renderSVG } from 'uqr'
 import { Layout } from './layout'
 import { Artbook } from './Artbook'
 import { ArtbookUpload } from './ArtbookUpload'
+import { IphoneShortcutSetup } from './IphoneShortcutSetup'
 import { adminAuth, safeEqual } from './admin-auth'
 import { ARTBOOK_PREFIX, CloudflareBindings, getNextArtworkNumber, getOrderedArtworkObjects, listImages, loadArtbook, readManifest, toMediaUrl, type R2BucketBinding } from './artbook-data'
 
@@ -21,10 +23,17 @@ app.get('/', async (c) => {
 app.get('/artbook', (c) => c.redirect('/'))
 app.get('/artbook/upload', (c) => c.redirect('/admin', 301))
 
-app.get('/admin', (c) => {
-  const link = c.env.IPHONE_SHORTCUT_ICLOUD_URL?.trim()
-  const shortcutLink = link && /^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(link) ? link : undefined
-  return c.render(<ArtbookUpload shortcutLink={shortcutLink} />)
+const iphoneShortcutLink = (env: CloudflareBindings) => {
+  const link = env.IPHONE_SHORTCUT_ICLOUD_URL?.trim()
+  return link && /^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(link) ? link : undefined
+}
+
+app.get('/admin', (c) => c.render(<ArtbookUpload />))
+
+app.get('/iphone-upload', (c) => {
+  c.header('Cache-Control', 'no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  return c.render(<IphoneShortcutSetup shortcutLink={iphoneShortcutLink(c.env)} />)
 })
 
 app.get('/admin/api/status', async (c) => {
@@ -259,6 +268,7 @@ const quickUploadTokenKey = 'kidspic-private/quick-upload-token.sha256'
 const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 const digestToken = async (token: string) => toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))))
 const unavailableUpload = '暂时无法连接画册存储，请稍后再试。'
+const expiredPairing = '安装凭据已失效，请回画册后台重新下载安装指令。'
 const newUploadToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
 const isUploadToken = (token: unknown): token is string => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
 
@@ -304,36 +314,59 @@ app.post('/admin/api/quick-upload-pairing', csrf(), async (c) => {
       pairing: { digest: await digestToken(code), expires: Date.now() + 5 * 60 * 1000 },
     }), { onlyIf: current ? new Headers({ 'If-Match': current.etag }) : new Headers({ 'If-None-Match': '*' }) })
     if (!saved) return uploadError(c, '连接状态已更新，请重新点击连接。', 409)
-    return c.json({ code, pairingUrl: new URL('/api/quick-upload/pair', c.req.url).href })
+    const handoffUrl = new URL('/iphone-upload', c.req.url)
+    handoffUrl.hash = code
+    return c.json({ code, pairingUrl: new URL('/api/quick-upload/pair', c.req.url).href, handoffUrl: handoffUrl.href,
+      qrSvg: renderSVG(handoffUrl.href, { border: 4, ecc: 'M' }) })
   } catch {
     return uploadError(c, unavailableUpload, 503)
   }
 })
 
-app.post('/api/quick-upload/pair', bodyLimit({
+const validPairing = async (bucket: R2BucketBinding, code: unknown) => {
+  if (!isUploadToken(code)) return null
+  const current = await readQuickUpload(bucket)
+  if (!current?.pairing || current.pairing.expires <= Date.now() || !safeEqual(current.pairing.digest, await digestToken(code))) return null
+  return current
+}
+
+const pairingBodyLimit = bodyLimit({
   maxSize: 2048,
   onError: (c) => uploadError(c, '连接请求无效。', 413),
-}), async (c) => {
+})
+
+app.post('/api/quick-upload/check-pairing', pairingBodyLimit, async (c) => {
   c.header('Cache-Control', 'no-store')
   const body = await c.req.json().catch(() => null)
-  const code = body?.code
-  const expired = '连接已过期或使用过，请回到画册后台重新连接。'
-  if (!isUploadToken(code)) return uploadError(c, expired, 401)
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return uploadError(c, unavailableUpload, 503)
   try {
-    const current = await readQuickUpload(bucket)
-    if (!current?.pairing || current.pairing.expires <= Date.now() || !safeEqual(current.pairing.digest, await digestToken(code))) {
-      return uploadError(c, expired, 401)
-    }
+    if (!await validPairing(bucket, body?.code)) return uploadError(c, expiredPairing, 401)
+    return c.json({ ok: true })
+  } catch {
+    return uploadError(c, unavailableUpload, 503)
+  }
+})
+
+app.post('/api/quick-upload/pair', pairingBodyLimit, async (c) => {
+  c.header('Cache-Control', 'no-store')
+  const body = await c.req.json().catch(() => null)
+  // Shortcuts may stop on HTTP errors before it can show a more specific message.
+  const failure = (message: string, status: 401 | 503) => body?.client === 'ios'
+    ? c.text(JSON.stringify({ message })) : uploadError(c, message, status)
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return failure(unavailableUpload, 503)
+  try {
+    const current = await validPairing(bucket, body?.code)
+    if (!current) return failure(expiredPairing, 401)
     const token = newUploadToken()
     const saved = await bucket.put(quickUploadTokenKey, await digestToken(token), {
       onlyIf: new Headers({ 'If-Match': current.etag }),
     })
-    if (!saved) return uploadError(c, expired, 401)
+    if (!saved) return failure(expiredPairing, 401)
     return c.text(JSON.stringify({ url: new URL('/api/quick-upload', c.req.url).href, token }))
   } catch {
-    return uploadError(c, unavailableUpload, 503)
+    return failure(unavailableUpload, 503)
   }
 })
 
@@ -346,18 +379,19 @@ app.post('/api/quick-upload', async (c, next) => {
 }), async (c) => {
   const authorization = c.req.header('Authorization')
   const body = await c.req.formData().catch(() => null)
+  const invalidToken = () => body?.get('client') === 'ios'
+    ? c.json({ ok: false, reconnect: true, message: '上传凭据已失效，请回画册后台重新下载安装指令。' })
+    : uploadError(c, '上传令牌无效或已撤销，请在画册后台重新生成安装配置。', 401)
   const token = authorization === undefined
     ? body?.get('token')
     : /^Bearer ([a-f0-9]{64})$/i.exec(authorization)?.[1]
-  if (!isUploadToken(token)) {
-    return uploadError(c, '请在快捷指令中填入有效的安装配置。', 401)
-  }
+  if (!isUploadToken(token)) return invalidToken()
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return uploadError(c, unavailableUpload, 503)
   try {
     const digest = (await readQuickUpload(bucket))?.digest
     if (!digest || !safeEqual(digest, await digestToken(token))) {
-      return uploadError(c, '上传令牌无效或已撤销，请在画册后台重新生成安装配置。', 401)
+      return invalidToken()
     }
     return await saveArtworkUpload(c, bucket, body, 'shortcut')
   } catch {

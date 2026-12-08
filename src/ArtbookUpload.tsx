@@ -1,6 +1,5 @@
 import { jsx } from 'hono/jsx'
-
-export const ArtbookUpload = ({ shortcutLink }: { shortcutLink?: string }) => (
+export const ArtbookUpload = () => (
   <div class="admin-page">
     <header class="admin-header">
       <a class="admin-brand" href="/admin">
@@ -54,19 +53,12 @@ export const ArtbookUpload = ({ shortcutLink }: { shortcutLink?: string }) => (
               <summary>iPhone 快捷上传</summary>
               <p>在 iPhone 相册里分享一张照片，即可直接加入公开画册。</p>
               <div class="quick-upload-actions">
-                {shortcutLink
-                  ? <a class="admin-button admin-primary" href={shortcutLink} target="_blank" rel="noopener noreferrer">在 iCloud 添加</a>
-                  : <a class="admin-button admin-primary" href="/static/kidspic-upload.shortcut" download="画册快捷上传.shortcut">添加快捷指令</a>}
-                <button id="quick-upload-connect" class="admin-button" type="button" disabled>连接当前画册</button>
-                <a id="quick-upload-open" class="admin-button" hidden>打开快捷指令</a>
+                <button id="quick-upload-connect" class="admin-button admin-primary" type="button" disabled>生成手机安装二维码</button>
                 <button id="quick-upload-revoke" class="admin-button" type="button" hidden>撤销令牌</button>
               </div>
               <p id="quick-upload-status" role="status" />
-              <ol>
-                <li>{shortcutLink ? '在 iPhone 打开 iCloud 链接，添加快捷指令。' : '在 iPhone 点「添加快捷指令」，打开下载的文件。'}</li>
-                <li>回到此页，点「连接当前画册」，在快捷指令中确认。</li>
-                <li>以后在相册选一张图，点「分享 → 画册快捷上传」。</li>
-              </ol>
+              <div id="quick-upload-qr" class="quick-upload-qr" hidden />
+              <p id="quick-upload-help">用 iPhone 相机扫码，在手机上添加快捷指令。</p>
             </details>
           </section>
 

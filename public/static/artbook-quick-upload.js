@@ -1,11 +1,72 @@
 (() => {
+  const handoff = document.querySelector('#iphone-shortcut-setup')
+  if (handoff) {
+    const code = window.location.hash.slice(1)
+    const status = handoff.querySelector('#iphone-shortcut-status')
+    if (!/^[a-f0-9]{64}$/.test(code)) {
+      status.textContent = '请用 iPhone 相机扫描画册后台生成的安装二维码。'
+      return
+    }
+
+    const install = handoff.querySelector('#iphone-shortcut-install')
+    install.hidden = false
+    let forwarding = false
+    let busy = false
+    install.addEventListener('click', async (event) => {
+      if (forwarding) return
+      event.preventDefault()
+      if (busy) return
+      if (!navigator.clipboard?.write || !window.ClipboardItem) {
+        status.textContent = '请在 iPhone 上用 Safari 打开安装链接。'
+        return
+      }
+      busy = true
+      status.textContent = '正在校验安装凭据…'
+      let failure = ''
+      const installation = fetch('/api/quick-upload/check-pairing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      }).then(async (response) => {
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}))
+          failure = data.message || '暂时无法校验安装凭据，请重试。'
+          throw new Error(failure)
+        }
+        const pairingUrl = new URL('/api/quick-upload/pair', window.location.origin).href
+        return new Blob([JSON.stringify({ kidspic: 'pair', pairingUrl, code })], { type: 'text/plain' })
+      })
+      installation.catch(() => {})
+      try {
+        // Safari requires clipboard.write() to start within the tap, before the validation finishes.
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': installation })])
+        status.textContent = '安装已就绪。添加后请从相册分享一张照片。'
+        forwarding = true
+        install.click()
+      } catch {
+        status.textContent = failure || '无法准备安装。请在 Safari 中重试。'
+      } finally {
+        forwarding = false
+        busy = false
+      }
+    })
+    return
+  }
+
   const panel = document.querySelector('#quick-upload')
   if (!panel) return
 
   const connect = panel.querySelector('#quick-upload-connect')
-  const open = panel.querySelector('#quick-upload-open')
   const revoke = panel.querySelector('#quick-upload-revoke')
   const status = panel.querySelector('#quick-upload-status')
+  const qr = panel.querySelector('#quick-upload-qr')
+  const onIphone = /iPhone|iPod|iPad/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+  if (onIphone) {
+    connect.textContent = '准备快捷指令安装'
+    panel.querySelector('#quick-upload-help').textContent = '打开安装页后，只需点一次添加。'
+  }
 
   let active = false
   let busy = false
@@ -43,23 +104,27 @@
     if (panel.open) updateStatus()
   })
   connect.addEventListener('click', () => run(async () => {
-    const { pairingUrl, code } = await request('pairing', 'POST')
-    const link = new URL('shortcuts://run-shortcut')
-    link.searchParams.set('name', '画册快捷上传')
-    link.searchParams.set('input', 'text')
-    link.searchParams.set('text', JSON.stringify({ pairingUrl, code }))
-    open.href = link.href
-    open.hidden = false
-    status.textContent = '如果没有自动打开，请点「打开快捷指令」。'
-    open.click()
+    const { handoffUrl, qrSvg } = await request('pairing', 'POST')
+    if (onIphone) {
+      window.location.assign(handoffUrl)
+      return
+    }
+
+    const image = document.createElement('img')
+    image.src = 'data:image/svg+xml,' + encodeURIComponent(qrSvg)
+    image.alt = '用 iPhone 相机扫描的画册安装二维码'
+    image.width = image.height = 176
+    qr.replaceChildren(image)
+    qr.hidden = false
+    status.textContent = '请用 iPhone 相机扫码。二维码 5 分钟内有效。'
   }))
   revoke.addEventListener('click', () => {
-    if (!window.confirm('撤销后，已连接的快捷指令将无法上传。继续吗？')) return
+    if (!window.confirm('撤销后，已安装的快捷指令将无法上传。继续吗？')) return
     run(async () => {
       await request('token', 'DELETE')
       active = false
-      open.hidden = true
-      open.removeAttribute('href')
+      qr.replaceChildren()
+      qr.hidden = true
       status.textContent = '快捷上传已撤销。'
     })
   })
