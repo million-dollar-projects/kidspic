@@ -9,7 +9,7 @@ export const ArtbookLogin = ({ error = '' }: { error?: string }) => (
       <h1>进入画册上传</h1>
       <p>请输入管理密码，验证后即可添加新的画作。</p>
 
-      <form class="upload-login-form" method="post" action="/artbook/upload/login">
+      <form class="upload-login-form" method="post" action="/admin/login">
         <label for="upload-password">管理密码</label>
         <input
           id="upload-password"

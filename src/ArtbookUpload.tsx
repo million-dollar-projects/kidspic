@@ -1,72 +1,94 @@
 import { jsx } from 'hono/jsx'
 
 export const ArtbookUpload = () => (
-  <main class="upload-page">
-    <div class="upload-grain" aria-hidden="true" />
-    <header class="upload-header">
-      <a href="/artbook">← 返回画册</a>
-      <div class="upload-header-actions">
-        <span>PRIVATE UPLOAD · R2</span>
-        <form method="post" action="/artbook/upload/logout"><button type="submit">退出</button></form>
+  <div class="admin-page">
+    <header class="admin-header">
+      <a class="admin-brand" href="/admin">
+        <span class="admin-brand-mark" aria-hidden="true">❀</span>
+        KidsPic
+      </a>
+      <div class="admin-header-actions">
+        <a class="admin-button" href="/artbook">查看画册 <span aria-hidden="true">↗</span></a>
+        <form method="post" action="/admin/logout"><button class="admin-logout" type="submit">退出</button></form>
       </div>
     </header>
 
-    <section class="album-settings-sheet" aria-labelledby="album-settings-heading">
-      <div class="album-settings-heading">
-        <div><span class="order-eyebrow">COVER / CUSTOM TEXT</span><h2 id="album-settings-heading">画册文字</h2><p>部署时填写的文字也可以在这里随时修改。</p></div>
-        <div class="album-settings-save-wrap"><span id="album-settings-message" role="status" /><button id="album-settings-save" type="button">保存文字</button></div>
-      </div>
-      <div class="album-settings-grid">
-        <label>标题区眉题<input id="album-eyebrow" maxlength="40" placeholder="例如：我的第一本" /></label>
-        <label>画册主标题<input id="album-title" maxlength="50" required placeholder="例如：杨豌豆的画册" /></label>
-        <label class="album-settings-wide">主标题副文案<textarea id="album-description" maxlength="100" rows="2" placeholder="例如：一个女孩眼里闪闪发光的世界" /></label>
-        <label>顶部小字<input id="album-kicker" maxlength="50" placeholder="例如：KIDSPIC · THE ARTBOOK" /></label>
-        <label>年份 / 时间范围<input id="album-years" maxlength="40" placeholder="例如：2020 — 2026" /></label>
-        <label class="album-settings-wide">标题页署名<input id="album-signature" maxlength="60" placeholder="例如：爸爸妈妈收集整理" /></label>
-      </div>
-      <div class="cover-upload-row">
-        <img id="cover-preview" src="/static/artbook/cover-pea-sprout.png" alt="当前画册封面预览" />
-        <div class="cover-upload-copy"><strong>画册封面图</strong><span id="cover-upload-message" role="status">可上传 JPG、PNG、WebP、AVIF 或 GIF，最大 30MB。</span></div>
-        <label class="cover-upload-button" for="cover-file">选择并上传封面<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,.gif" /></label>
-      </div>
-    </section>
+    <div class="admin-layout">
+      <nav class="admin-nav" aria-label="后台导航">
+        <a href="#artwork-upload"><span aria-hidden="true">＋</span>上传画作</a>
+        <a href="#album-settings"><span aria-hidden="true">⚙</span>画册设置</a>
+        <a href="#artwork-library"><span aria-hidden="true">▦</span>画作列表</a>
+      </nav>
 
-    <section class="upload-shell">
-      <div class="upload-intro">
-        <span class="upload-step">01 / ADD TO THE ARTBOOK</span>
-        <h1>把今天的画<br />放进画册里</h1>
-        <p>从手机相册选择照片，补充说明，然后直接存入 R2。</p>
-        <div class="upload-vine" aria-hidden="true"><i /><i /><i /></div>
-      </div>
-
-      <div class="upload-workspace">
-        <label class="photo-picker" for="artwork-files">
-          <span class="picker-mark">＋</span>
-          <strong>选择画作照片</strong>
-          <small>支持手机相册与多选 · 大图会自动优化</small>
-          <input id="artwork-files" type="file" accept="image/*,.heic,.heif" multiple />
-        </label>
-
-        <div class="upload-batch-options">
-          <label><input id="optimize-images" type="checkbox" checked /> 压缩过大的照片，保留清晰度</label>
+      <main class="admin-content">
+        <div class="admin-title">
+          <h1>画册管理</h1>
+          <p>上传作品、更新封面和文字，或调整画作在画册中的顺序。</p>
         </div>
 
-        <div id="upload-list" class="upload-list" aria-live="polite" />
+        <div class="admin-workspace">
+          <section id="artwork-upload" class="admin-panel" aria-labelledby="upload-heading" tabindex="-1">
+            <div class="admin-panel-heading">
+              <div><h2 id="upload-heading">上传画作</h2><p>可以一次上传多张，选图后再填写作品信息。</p></div>
+            </div>
 
-        <div class="upload-actions">
-          <p id="upload-summary">尚未选择照片</p>
-          <button id="upload-submit" type="button" disabled>上传到画册 <span>→</span></button>
+            <label class="photo-picker" for="artwork-files">
+              <span class="picker-mark" aria-hidden="true">+</span>
+              <strong>选择画作照片</strong>
+              <small>每张最大 30 MB，支持 HEIC</small>
+              <input id="artwork-files" type="file" accept="image/*,.heic,.heif" multiple />
+            </label>
+
+            <div class="upload-batch-options">
+              <label><input id="optimize-images" type="checkbox" checked /> 压缩大图，保留清晰度</label>
+            </div>
+
+            <div id="upload-list" class="upload-list" aria-live="polite" />
+
+            <div class="upload-actions">
+              <p id="upload-summary" role="status">尚未选择照片</p>
+              <button id="upload-submit" class="admin-button admin-primary" type="button" disabled>上传到画册 <span aria-hidden="true">→</span></button>
+            </div>
+          </section>
+
+          <section id="album-settings" class="admin-panel" aria-labelledby="album-settings-heading" tabindex="-1">
+            <div class="admin-panel-heading">
+              <div><h2 id="album-settings-heading">画册设置</h2><p>编辑画册的封面和标题页。</p></div>
+            </div>
+
+            <div class="cover-upload-row">
+              <img id="cover-preview" src="/static/artbook/cover-pea-sprout.png" alt="当前画册封面预览" />
+              <div class="cover-upload-copy">
+                <strong>封面图片</strong>
+                <span id="cover-upload-message" role="status">JPG、PNG、WebP、AVIF 或 GIF，最大 30 MB。</span>
+              </div>
+              <label class="admin-button cover-upload-button" for="cover-file">更换封面<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,.gif" /></label>
+            </div>
+
+            <div class="album-settings-grid">
+              <label>画册主标题<input id="album-title" maxlength="50" required placeholder="例如：杨豌豆的画册" /></label>
+              <label>标题区眉题<input id="album-eyebrow" maxlength="40" placeholder="例如：我的第一本" /></label>
+              <label class="album-settings-wide">副标题<textarea id="album-description" maxlength="100" rows="2" placeholder="例如：一个女孩眼里闪闪发光的世界" /></label>
+              <label>顶部小字<input id="album-kicker" maxlength="50" placeholder="例如：KIDSPIC · THE ARTBOOK" /></label>
+              <label>年份 / 时间范围<input id="album-years" maxlength="40" placeholder="例如：2020 — 2026" /></label>
+              <label class="album-settings-wide">标题页署名<input id="album-signature" maxlength="60" placeholder="例如：爸爸妈妈收集整理" /></label>
+            </div>
+            <div class="album-settings-save-wrap">
+              <span id="album-settings-message" role="status" />
+              <button id="album-settings-save" class="admin-button admin-primary" type="button" disabled>保存文字</button>
+            </div>
+          </section>
         </div>
-      </div>
-    </section>
 
-    <section class="order-sheet" aria-labelledby="order-heading">
-      <div class="order-heading-row">
-        <div><span class="order-eyebrow">ARTBOOK / COLLECTION</span><h2 id="order-heading">画作列表</h2><p>拖动照片调整画册顺序，也可以使用每张照片下方的箭头。</p></div>
-        <div class="order-save-wrap"><span id="order-message" role="status" /><button id="order-save" type="button" disabled>保存顺序</button></div>
-      </div>
-      <div id="order-grid" class="order-grid" aria-live="polite"><p class="order-empty">正在读取画作…</p></div>
-    </section>
+        <section id="artwork-library" class="admin-panel order-sheet" aria-labelledby="order-heading" tabindex="-1">
+          <div class="admin-panel-heading">
+            <div><h2 id="order-heading">画作列表</h2><p>点击作品标题编辑信息，拖动卡片或使用箭头调整顺序。</p></div>
+            <div class="order-save-wrap"><span id="order-message" role="status" /><button id="order-save" class="admin-button" type="button" disabled>保存顺序</button></div>
+          </div>
+          <div id="order-grid" class="order-grid" aria-live="polite"><p class="order-empty">正在读取画作…</p></div>
+        </section>
+      </main>
+    </div>
 
     <template id="upload-item-template">
       <article class="upload-item">
@@ -96,5 +118,5 @@ export const ArtbookUpload = () => (
     </template>
 
     <script src="/static/artbook-upload.js"></script>
-  </main>
+  </div>
 )

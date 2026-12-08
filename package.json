@@ -20,7 +20,7 @@
   "cloudflare": {
     "bindings": {
       "UPLOAD_PASSWORD": {
-        "description": "Set a long private password for the artbook upload manager. Needed to sign in at /artbook/upload."
+        "description": "Set a long private password for the artbook upload manager. Needed to sign in at /admin."
       },
       "ARTBOOK_KICKER": {
         "description": "封面标题区顶部的小字，例如品牌名或英文短句。部署时可填写，之后也能在上传后台修改。"

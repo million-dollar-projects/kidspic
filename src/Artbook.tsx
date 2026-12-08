@@ -74,7 +74,7 @@ export const Artbook = ({ artbook }: { artbook: ArtbookData }) => {
     <header class="artbook-topbar">
       <a class="artbook-brand" href="/">❀ <span>KidsPic</span></a>
       <span class="artbook-edition">THE ARTBOOK · {artbook.years}</span>
-      <a class="artbook-back" href="/artbook/upload">管理画册 <span>↗</span></a>
+      <a class="artbook-back" href="/admin">管理画册 <span>↗</span></a>
     </header>
 
     {/* Desktop View (>= 769px): Original 3D PageFlip spread */}

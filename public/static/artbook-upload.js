@@ -29,7 +29,7 @@
   }
   const loadSettings = async () => {
     try {
-      const response = await fetch('/artbook/upload/api/settings')
+      const response = await fetch('/admin/api/settings')
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '读取画册文字失败。')
       Object.entries(settingsFields).forEach(([key, field]) => { field.value = data[key] || '' })
@@ -45,7 +45,7 @@
     settingsSave.disabled = true
     settingsMessage.textContent = '正在保存…'
     try {
-      const response = await fetch('/artbook/upload/api/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(currentSettings()) })
+      const response = await fetch('/admin/api/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(currentSettings()) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '保存文字失败。')
       savedSettings = JSON.stringify(currentSettings())
@@ -70,7 +70,7 @@
     coverPicker.disabled = true
     coverMessage.textContent = '正在上传封面…'
     try {
-      const response = await fetch('/artbook/upload/api/cover', { method: 'POST', body: form })
+      const response = await fetch('/admin/api/cover', { method: 'POST', body: form })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '封面上传失败。')
       coverPreview.src = data.url
@@ -235,7 +235,7 @@
     form.append('age', age)
 
     const request = new XMLHttpRequest()
-    request.open('POST', '/artbook/upload/api/images')
+    request.open('POST', '/admin/api/images')
     request.responseType = 'json'
     request.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable) setProgress(item, 10 + (event.loaded / event.total) * 80)
@@ -393,7 +393,7 @@
         saveEdit.disabled = true
         editorMessage.textContent = '正在保存…'
         try {
-          const response = await fetch('/artbook/upload/api/images', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: art.key, title: nextTitle, date: nextDate, age: nextAge }) })
+          const response = await fetch('/admin/api/images', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: art.key, title: nextTitle, date: nextDate, age: nextAge }) })
           const data = await response.json()
           if (!response.ok) throw new Error(data.error || '保存失败。')
           art.title = nextTitle || '未命名画作'
@@ -408,7 +408,7 @@
         deleteArt.disabled = true
         editorMessage.textContent = '正在删除…'
         try {
-          const response = await fetch('/artbook/upload/api/images', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: art.key }) })
+          const response = await fetch('/admin/api/images', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: art.key }) })
           const data = await response.json()
           if (!response.ok) throw new Error(data.error || '删除失败。')
           orderedArtworks = orderedArtworks.filter((entry) => entry.key !== art.key)
@@ -473,7 +473,7 @@
   }
   const loadOrder = async (preserveChanges = false) => {
     try {
-      const response = await fetch('/artbook/upload/api/order')
+      const response = await fetch('/admin/api/order')
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '读取画作失败。')
       const previous = preserveChanges && !orderSave.disabled ? orderedArtworks : []
@@ -492,7 +492,7 @@
     orderSave.disabled = true
     orderMessage.textContent = '正在保存…'
     try {
-      const response = await fetch('/artbook/upload/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: orderedArtworks.map((art) => art.key) }) })
+      const response = await fetch('/admin/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: orderedArtworks.map((art) => art.key) }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '保存失败。')
       savedKeys = orderedArtworks.map((art) => art.key)

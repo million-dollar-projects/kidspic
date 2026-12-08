@@ -45,7 +45,7 @@ const hasValidUploadSession = async (token: string | undefined, password: string
 
 const requireUploadAccess = async (c: any, next: () => Promise<void>) => {
   const url = new URL(c.req.url)
-  if (url.pathname === '/artbook/upload/login' || url.pathname === '/artbook/upload/logout') return next()
+  if (url.pathname === '/admin/login' || url.pathname === '/admin/logout') return next()
 
   const password = c.env.UPLOAD_PASSWORD?.trim()
   const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
@@ -55,16 +55,16 @@ const requireUploadAccess = async (c: any, next: () => Promise<void>) => {
   }
 
   if (await hasValidUploadSession(getCookie(c, uploadCookie), password)) return next()
-  if (url.pathname.startsWith('/artbook/upload/api/')) return c.json({ error: '登录已过期，请重新验证密码。' }, 401)
-  return c.redirect('/artbook/upload/login')
+  if (url.pathname.startsWith('/admin/api/')) return c.json({ error: '登录已过期，请重新验证密码。' }, 401)
+  return c.redirect('/admin/login')
 }
 
-app.use('/artbook/upload', requireUploadAccess)
-app.use('/artbook/upload/*', requireUploadAccess)
+app.use('/admin', requireUploadAccess)
+app.use('/admin/*', requireUploadAccess)
 
-app.get('/artbook/upload/login', (c) => c.render(<ArtbookLogin />))
+app.get('/admin/login', (c) => c.render(<ArtbookLogin />))
 
-app.post('/artbook/upload/login', async (c) => {
+app.post('/admin/login', async (c) => {
   const configuredPassword = c.env.UPLOAD_PASSWORD?.trim()
   if (!configuredPassword) return c.render(<ArtbookLogin error="上传密码尚未配置。" />, 503)
 
@@ -79,15 +79,15 @@ app.post('/artbook/upload/login', async (c) => {
     httpOnly: true,
     secure: new URL(c.req.url).protocol === 'https:',
     sameSite: 'Strict',
-    path: '/artbook/upload',
+    path: '/admin',
     maxAge: uploadSessionSeconds,
   })
-  return c.redirect('/artbook/upload', 303)
+  return c.redirect('/admin', 303)
 })
 
-app.post('/artbook/upload/logout', (c) => {
-  deleteCookie(c, uploadCookie, { path: '/artbook/upload' })
-  return c.redirect('/artbook/upload/login', 303)
+app.post('/admin/logout', (c) => {
+  deleteCookie(c, uploadCookie, { path: '/admin' })
+  return c.redirect('/admin/login', 303)
 })
 
 app.get('/', async (c) => {
@@ -96,10 +96,11 @@ app.get('/', async (c) => {
 })
 
 app.get('/artbook', (c) => c.redirect('/'))
+app.get('/artbook/upload', (c) => c.redirect('/admin', 301))
 
-app.get('/artbook/upload', (c) => c.render(<ArtbookUpload />))
+app.get('/admin', (c) => c.render(<ArtbookUpload />))
 
-app.get('/artbook/upload/api/status', async (c) => {
+app.get('/admin/api/status', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   return c.json({ nextNumber: await getNextArtworkNumber(bucket) })
@@ -114,7 +115,7 @@ const albumTextDefaults = (env: CloudflareBindings) => ({
   signature: env.ARTBOOK_SIGNATURE || '❀ 珍藏每一次成长',
 })
 
-app.get('/artbook/upload/api/settings', async (c) => {
+app.get('/admin/api/settings', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   const manifest = await readManifest(bucket)
@@ -135,7 +136,7 @@ app.get('/artbook/upload/api/settings', async (c) => {
   })
 })
 
-app.patch('/artbook/upload/api/settings', async (c) => {
+app.patch('/admin/api/settings', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   let body: any
@@ -151,7 +152,7 @@ app.patch('/artbook/upload/api/settings', async (c) => {
   return c.json({ ok: true })
 })
 
-app.get('/artbook/upload/api/order', async (c) => {
+app.get('/admin/api/order', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   const { manifest, objects } = await getOrderedArtworkObjects(bucket)
@@ -167,7 +168,7 @@ app.get('/artbook/upload/api/order', async (c) => {
   })) })
 })
 
-app.post('/artbook/upload/api/order', async (c) => {
+app.post('/admin/api/order', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   let keys: unknown
@@ -185,7 +186,7 @@ app.post('/artbook/upload/api/order', async (c) => {
   return c.json({ ok: true })
 })
 
-app.patch('/artbook/upload/api/images', async (c) => {
+app.patch('/admin/api/images', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   let body: any
@@ -209,7 +210,7 @@ app.patch('/artbook/upload/api/images', async (c) => {
   return c.json({ ok: true })
 })
 
-app.delete('/artbook/upload/api/images', async (c) => {
+app.delete('/admin/api/images', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   let key: unknown
@@ -237,7 +238,7 @@ const safeFilenamePart = (value: string, maxLength: number) => value
   .replace(/\s+/g, ' ')
   .slice(0, maxLength)
 
-app.post('/artbook/upload/api/cover', async (c) => {
+app.post('/admin/api/cover', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
   const body = await c.req.formData()
@@ -271,7 +272,7 @@ app.post('/artbook/upload/api/cover', async (c) => {
   return c.json({ ok: true, url: toMediaUrl(key) })
 })
 
-app.post('/artbook/upload/api/images', async (c) => {
+app.post('/admin/api/images', async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return c.json({ error: 'R2 bucket binding is unavailable.' }, 503)
 
