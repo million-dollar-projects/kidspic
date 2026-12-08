@@ -252,7 +252,7 @@ app.post('/admin/api/cover', async (c) => {
 
 const maxArtworkBytes = 30 * 1024 * 1024
 
-const uploadError = (c: Context, message: string, status: 400 | 401 | 409 | 413 | 415 | 503) => c.json({ error: message, message }, status)
+const uploadError = (c: Context, message: string, status: 400 | 401 | 409 | 410 | 413 | 415 | 503) => c.json({ error: message, message }, status)
 
 const saveArtworkUpload = async (c: Context, bucket: R2BucketBinding, body: FormData | null, source: 'web' | 'shortcut') => {
   const file = body?.get('file')
@@ -310,18 +310,25 @@ const quickUploadTokenKey = 'kidspic-private/quick-upload-token.sha256'
 const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 const digestToken = async (token: string) => toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))))
 const unavailableUpload = '暂时无法连接画册存储，请稍后再试。'
-const expiredPairing = '安装凭据已失效，请回画册后台重新下载安装指令。'
+const pairingLifetime = 5 * 60 * 1000
+const pairingConflict = '安装二维码状态刚发生变化，请重试。'
 const newUploadToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
 const isUploadToken = (token: unknown): token is string => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
+
+type QuickUploadPairing = { digest: string; expires: number; used?: true }
+type QuickUploadRecord = { digest?: string; pairing?: QuickUploadPairing; pairings?: QuickUploadPairing[] }
 
 const readQuickUpload = async (bucket: R2BucketBinding) => {
   const object = await bucket.get(quickUploadTokenKey)
   if (!object?.text) return null
   const text = await object.text()
   if (!text) return null
-  const record = isUploadToken(text) ? { digest: text } : JSON.parse(text)
-  return { etag: object.httpEtag, digest: record.digest as string | undefined,
-    pairing: record.pairing as { digest: string; expires: number } | undefined }
+  const record: QuickUploadRecord = isUploadToken(text) ? { digest: text } : JSON.parse(text)
+  return {
+    etag: object.httpEtag,
+    digest: record.digest,
+    pairings: record.pairings ?? (record.pairing ? [record.pairing] : []),
+  }
 }
 
 app.get('/admin/api/quick-upload-token', async (c) => {
@@ -351,25 +358,32 @@ app.post('/admin/api/quick-upload-pairing', csrf(), async (c) => {
   try {
     const current = await readQuickUpload(bucket)
     const code = newUploadToken()
+    const now = Date.now()
+    const pairings = current?.pairings.filter(({ expires }) => expires + pairingLifetime > now) ?? []
+    if (pairings.length >= 24) return uploadError(c, '已生成多个安装二维码，请使用其中一个，或稍后再试。', 409)
+    const expires = now + pairingLifetime
+    pairings.push({ digest: await digestToken(code), expires })
     const saved = await bucket.put(quickUploadTokenKey, JSON.stringify({
       digest: current?.digest,
-      pairing: { digest: await digestToken(code), expires: Date.now() + 5 * 60 * 1000 },
+      pairings,
     }), { onlyIf: current ? new Headers({ 'If-Match': current.etag }) : new Headers({ 'If-None-Match': '*' }) })
-    if (!saved) return uploadError(c, '连接状态已更新，请重新点击连接。', 409)
+    if (!saved) return uploadError(c, pairingConflict, 409)
     const handoffUrl = new URL('/iphone-upload', c.req.url)
     handoffUrl.hash = code
     return c.json({ code, pairingUrl: new URL('/api/quick-upload/pair', c.req.url).href, handoffUrl: handoffUrl.href,
+      expiresInMs: Math.max(0, expires - Date.now()),
       qrSvg: renderSVG(handoffUrl.href, { border: 4, ecc: 'M' }) })
   } catch {
     return uploadError(c, unavailableUpload, 503)
   }
 })
 
-const validPairing = async (bucket: R2BucketBinding, code: unknown) => {
-  if (!isUploadToken(code)) return null
-  const current = await readQuickUpload(bucket)
-  if (!current?.pairing || current.pairing.expires <= Date.now() || !safeEqual(current.pairing.digest, await digestToken(code))) return null
-  return current
+const checkPairing = (current: Awaited<ReturnType<typeof readQuickUpload>>, digest: string) => {
+  const pairing = current?.pairings.find((entry) => safeEqual(entry.digest, digest))
+  if (!current || !pairing) return { status: 401, message: '这张安装二维码无效，请回画册后台生成新二维码。' } as const
+  if (pairing.used) return { status: 409, message: '这张安装二维码已完成连接。如需重新安装，请回后台生成新二维码。' } as const
+  if (pairing.expires <= Date.now()) return { status: 410, message: '这张安装二维码已过期，生成后 5 分钟内有效。请回后台生成新二维码。' } as const
+  return { current, pairing } as const
 }
 
 const pairingBodyLimit = bodyLimit({
@@ -383,7 +397,9 @@ app.post('/api/quick-upload/check-pairing', pairingBodyLimit, async (c) => {
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return uploadError(c, unavailableUpload, 503)
   try {
-    if (!await validPairing(bucket, body?.code)) return uploadError(c, expiredPairing, 401)
+    const digest = isUploadToken(body?.code) ? await digestToken(body.code) : ''
+    const result = checkPairing(await readQuickUpload(bucket), digest)
+    if ('status' in result) return uploadError(c, result.message, result.status)
     return c.json({ ok: true })
   } catch {
     return uploadError(c, unavailableUpload, 503)
@@ -394,19 +410,25 @@ app.post('/api/quick-upload/pair', pairingBodyLimit, async (c) => {
   c.header('Cache-Control', 'no-store')
   const body = await c.req.json().catch(() => null)
   // Shortcuts may stop on HTTP errors before it can show a more specific message.
-  const failure = (message: string, status: 401 | 503) => body?.client === 'ios'
+  const failure = (message: string, status: 401 | 409 | 410 | 503) => body?.client === 'ios'
     ? c.text(JSON.stringify({ message })) : uploadError(c, message, status)
   const bucket = c.env.ARTBOOK_BUCKET
   if (!bucket) return failure(unavailableUpload, 503)
   try {
-    const current = await validPairing(bucket, body?.code)
-    if (!current) return failure(expiredPairing, 401)
+    const digest = isUploadToken(body?.code) ? await digestToken(body.code) : ''
     const token = newUploadToken()
-    const saved = await bucket.put(quickUploadTokenKey, await digestToken(token), {
-      onlyIf: new Headers({ 'If-Match': current.etag }),
-    })
-    if (!saved) return failure(expiredPairing, 401)
-    return c.text(JSON.stringify({ url: new URL('/api/quick-upload', c.req.url).href, token }))
+    const tokenDigest = await digestToken(token)
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const result = checkPairing(await readQuickUpload(bucket), digest)
+      if ('status' in result) return failure(result.message, result.status)
+      const { current, pairing } = result
+      const saved = await bucket.put(quickUploadTokenKey, JSON.stringify({
+        digest: tokenDigest,
+        pairings: current.pairings.map((entry) => entry === pairing ? { ...entry, used: true } : entry),
+      }), { onlyIf: new Headers({ 'If-Match': current.etag }) })
+      if (saved) return c.text(JSON.stringify({ url: new URL('/api/quick-upload', c.req.url).href, token }))
+    }
+    return failure(pairingConflict, 409)
   } catch {
     return failure(unavailableUpload, 503)
   }

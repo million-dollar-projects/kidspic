@@ -75,6 +75,13 @@
 
   let active = false
   let busy = false
+  let qrTimeout
+
+  const clearQr = () => {
+    window.clearTimeout(qrTimeout)
+    qr.replaceChildren()
+    qr.hidden = true
+  }
 
   const request = async (path, method, body) => {
     const response = await fetch('/admin/api/quick-upload-' + path, {
@@ -128,7 +135,7 @@
     }
   })
   connect.addEventListener('click', () => run(async () => {
-    const { handoffUrl, qrSvg } = await request('pairing', 'POST')
+    const { handoffUrl, qrSvg, expiresInMs } = await request('pairing', 'POST')
     if (onIphone) {
       window.location.assign(handoffUrl)
       return
@@ -138,17 +145,21 @@
     image.src = 'data:image/svg+xml,' + encodeURIComponent(qrSvg)
     image.alt = '用 iPhone 相机扫描的画册安装二维码'
     image.width = image.height = 176
+    clearQr()
     qr.replaceChildren(image)
     qr.hidden = false
     status.textContent = '请用 iPhone 相机扫码。二维码 5 分钟内有效。'
+    qrTimeout = window.setTimeout(() => {
+      clearQr()
+      status.textContent = '二维码已过期，请重新生成。'
+    }, expiresInMs)
   }))
   revoke.addEventListener('click', () => {
     if (!window.confirm('撤销后，已安装的快捷指令将无法上传。继续吗？')) return
     run(async () => {
       await request('token', 'DELETE')
       active = false
-      qr.replaceChildren()
-      qr.hidden = true
+      clearQr()
       status.textContent = '快捷上传已撤销。'
     })
   })
