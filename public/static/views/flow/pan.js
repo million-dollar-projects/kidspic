@@ -4,7 +4,10 @@ export function enablePan(canvas, moveBy, returnToStart) {
   let frame = 0
   let suppressClick = false
 
-  const stopGlide = () => cancelAnimationFrame(frame)
+  const stopGlide = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+  }
 
   function glide(vx, vy) {
     let lastTime = performance.now()
@@ -16,12 +19,14 @@ export function enablePan(canvas, moveBy, returnToStart) {
       vx *= decay
       vy *= decay
       if (Math.hypot(vx, vy) > 0.02) frame = requestAnimationFrame(step)
+      else frame = 0
     }
     frame = requestAnimationFrame(step)
   }
 
   canvas.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0 || pointer) return
+    suppressClick = frame !== 0
     stopGlide()
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
       dragging: false, vx: 0, vy: 0 }
@@ -33,6 +38,7 @@ export function enablePan(canvas, moveBy, returnToStart) {
     const dy = pointer.y - event.clientY
     if (!pointer.dragging) {
       if (Math.hypot(dx, dy) < 6) return
+      suppressClick = true
       pointer.dragging = true
       canvas.setPointerCapture(event.pointerId)
       canvas.classList.add('is-dragging')
@@ -49,25 +55,27 @@ export function enablePan(canvas, moveBy, returnToStart) {
   function endDrag(event) {
     if (event.pointerId !== pointer?.id) return
     const { dragging, time, vx, vy } = pointer
+    if (event.type === 'pointerup' && Math.hypot(pointer.x - event.clientX, pointer.y - event.clientY) >= 6) suppressClick = true
     pointer = undefined
     if (!dragging) return
 
     canvas.classList.remove('is-dragging')
     if (event.type === 'pointerup') {
-      suppressClick = true
-      setTimeout(() => { suppressClick = false }, 0)
       if (!reducedMotion.matches && event.timeStamp - time < 80) glide(vx, vy)
     }
   }
 
   canvas.addEventListener('pointerup', endDrag)
   canvas.addEventListener('pointercancel', endDrag)
-  canvas.addEventListener('lostpointercapture', endDrag)
+  canvas.addEventListener('lostpointercapture', (event) => {
+    // Touch capture moves from the card to the canvas when dragging starts.
+    if (event.target === canvas) endDrag(event)
+  })
   canvas.addEventListener('pointerleave', (event) => {
     if (!pointer?.dragging) endDrag(event)
   })
   canvas.addEventListener('click', (event) => {
-    if (!suppressClick) return
+    if (!suppressClick || event.detail === 0) return
     event.preventDefault()
     event.stopImmediatePropagation()
   }, true)
