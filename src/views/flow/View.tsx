@@ -9,8 +9,8 @@ export const FlowView = ({ artbook }: ArtbookViewProps) => {
         <>
           <section class="flow-canvas" aria-label="作品画布" tabindex={0}>
             <template class="flow-artworks">
-              {artworks.map(({ no, src, title, date, age }) => (
-                <a class="flow-card" key={no} href={src} draggable={false} data-title={title}
+              {artworks.map(({ no, src, title, date, age, rotation }) => (
+                <a class="flow-card" key={no} href={src} draggable={false} data-title={title} data-rotation={rotation}
                   data-caption={[`作品 ${no}`, date, age].filter(Boolean).join(' · ')}
                   aria-label={`作品 ${no}，${title}`}>
                   <span class="flow-card-number" aria-hidden="true">{no}</span>

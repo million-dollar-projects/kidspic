@@ -52,7 +52,7 @@ const ArtworkPage = ({ artwork, side }: { artwork: Artwork, side: 'left' | 'righ
   return (
     <figure class={`artwork-sheet artwork-${side}${artwork.showCaption ? ' has-caption' : ' without-caption'}`}>
       <div class="artwork-image">
-        <img src={artwork.src} alt={`《${artwork.title}》`} loading="lazy" />
+        <img data-rotation={artwork.rotation} src={artwork.src} alt={`《${artwork.title}》`} loading="lazy" />
       </div>
       {artwork.showCaption && (
         <figcaption>
@@ -160,7 +160,7 @@ export const FlipbookView = ({ artbook, otherViews }: ArtbookViewProps) => {
               <div class="mobile-slide">
                 <div class="mobile-card mobile-paper-card mobile-artwork-card">
                   <div class="m-artwork-image-box">
-                    <img class="m-artwork-img" src={artwork.src} alt={artwork.title} loading="lazy" />
+                    <img class="m-artwork-img" data-rotation={artwork.rotation} src={artwork.src} alt={artwork.title} loading="lazy" />
                   </div>
                   <div class="m-artwork-meta-box">
                     <strong class="m-artwork-title">《{artwork.title}》</strong>

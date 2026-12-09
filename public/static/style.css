@@ -604,3 +604,42 @@ h1 { font-family: var(--f-child); }
 .upload-setup-card label { margin-top: 5px; color: #59574d; font-size: 13px; }
 .upload-setup-card input { margin: 0; padding: 9px; min-height: 44px; border: 1px solid #bdb4a4; border-radius: 4px; background: #fffdf8; font: 16px system-ui, sans-serif; }
 .upload-setup-card button { margin-top: 9px; min-height: 44px; font: 600 14px system-ui, sans-serif; }
+
+.order-rotate {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ceccbf;
+  border-radius: 50%;
+  background: #fffef8;
+  color: #345b43;
+  box-shadow: 0 2px 6px #282b2224;
+  cursor: pointer;
+}
+.order-rotate:hover { background: #eff2e7; }
+.order-rotate svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+img[data-rotation="90"] { rotate: 90deg; }
+img[data-rotation="180"] { rotate: 180deg; }
+img[data-rotation="270"] { rotate: 270deg; }
+:is(.order-photo-frame, .artwork-image, .m-artwork-image-box, .flow-card, .flow-detail-media):has(> img:is([data-rotation="90"], [data-rotation="270"])) {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.flow-detail-media:has(> img:is([data-rotation="90"], [data-rotation="270"])) { height: 72dvh; }
+:is(.order-photo-frame, .artwork-image, .m-artwork-image-box, .flow-card, .flow-detail-media) > img:is([data-rotation="90"], [data-rotation="270"]) {
+  grid-area: 1 / 1;
+  width: 100cqh;
+  height: 100cqw;
+  max-width: none;
+  max-height: none;
+  justify-self: unsafe center;
+  align-self: unsafe center;
+}
+:is(.order-photo-frame, .artwork-image, .m-artwork-image-box, .flow-card, .flow-detail-media):has(> img:is([data-rotation="90"], [data-rotation="270"])) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}

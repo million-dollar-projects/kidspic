@@ -135,6 +135,7 @@ app.get('/admin/api/order', async (c) => {
   return c.json({ artworks: objects.map((object) => ({
     key: object.key,
     url: toMediaUrl(object.key),
+    rotation: object.rotation,
     title: entries.get(object.key)?.title !== undefined
       ? (entries.get(object.key)?.title || '未命名画作')
       : (object.customMetadata?.source === 'shortcut' ? '未命名画作' : object.customMetadata?.title || object.key.split('/').pop()?.replace(/\.[^.]+$/, '').replace(/^\d+(?:__|[-_. ])?/, '') || '未命名画作'),
@@ -158,6 +159,17 @@ app.post('/admin/api/order', async (c) => {
     ...manifest,
     artworks: keys.map((key: string) => ({ ...entries.get(key), file: key.slice(ARTBOOK_PREFIX.length) })),
   }, null, 2), { httpMetadata: { contentType: 'application/json; charset=utf-8' } })
+  return c.json({ ok: true })
+})
+
+app.put('/admin/api/images/rotation', async (c) => {
+  const bucket = c.env.ARTBOOK_BUCKET
+  if (!bucket) return c.json({ error: '画册存储暂不可用。' }, 503)
+  const body = await c.req.json().catch(() => null)
+  if (typeof body?.key !== 'string' || ![0, 90, 180, 270].includes(body.rotation)) return c.json({ error: '旋转参数无效。' }, 400)
+  const { objects } = await getOrderedArtworkObjects(bucket)
+  if (!objects.some((object) => object.key === body.key)) return c.json({ error: '作品不存在。' }, 404)
+  await bucket.put(body.key + '.rotation', '', { customMetadata: { degrees: String(body.rotation) } })
   return c.json({ ok: true })
 })
 
@@ -193,6 +205,7 @@ app.delete('/admin/api/images', async (c) => {
   const { manifest, objects } = await getOrderedArtworkObjects(bucket)
   if (typeof key !== 'string' || !objects.some((object) => object.key === key)) return c.json({ error: '作品不存在，请刷新列表。' }, 404)
   await bucket.delete(key)
+  await bucket.delete(key + '.rotation')
   const artworks = manifest.artworks?.filter((item) => (item.file.startsWith(ARTBOOK_PREFIX) ? item.file : `${ARTBOOK_PREFIX}${item.file}`) !== key)
   if (artworks) await bucket.put(`${ARTBOOK_PREFIX}manifest.json`, JSON.stringify({ ...manifest, artworks }, null, 2), { httpMetadata: { contentType: 'application/json; charset=utf-8' } })
   return c.json({ ok: true })

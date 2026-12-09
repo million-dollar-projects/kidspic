@@ -305,6 +305,7 @@
   const orderMessage = document.querySelector('#order-message')
   let orderedArtworks = []
   let savedKeys = []
+  const pendingRotations = new Map()
   let draggedKey = null
 
   let savingOrder = false
@@ -358,7 +359,42 @@
       img.src = art.url
       img.alt = art.title
       img.loading = 'lazy'
+      img.dataset.rotation = pendingRotations.get(art.key)?.angle ?? art.rotation
       frame.append(img)
+      const rotate = template.content.querySelector('.rotate-right').cloneNode(true)
+      rotate.className = 'order-rotate'
+      rotate.title = '顺时针旋转 90°'
+      rotate.addEventListener('click', async () => {
+        const pending = pendingRotations.get(art.key)
+        const state = pending ?? { angle: art.rotation || 0 }
+        state.angle = (state.angle + 90) % 360
+        img.dataset.rotation = state.angle
+        if (pending) return
+        pendingRotations.set(art.key, state)
+        orderMessage.textContent = '正在保存图片方向…'
+        try {
+          let angle
+          do {
+            angle = state.angle
+            const response = await fetch('/admin/api/images/rotation', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ key: art.key, rotation: angle }),
+            })
+            if (!response.ok) throw new Error()
+            const current = orderedArtworks.find((entry) => entry.key === art.key)
+            if (current) current.rotation = angle
+          } while (angle !== state.angle)
+          orderMessage.textContent = '图片方向已保存'
+        } catch {
+          const current = orderedArtworks.find((entry) => entry.key === art.key)
+          const preview = [...orderGrid.children].find((entry) => entry.dataset.key === art.key)?.querySelector('img')
+          if (preview) preview.dataset.rotation = current?.rotation || 0
+          orderMessage.textContent = '图片方向保存失败，请重试'
+        } finally {
+          pendingRotations.delete(art.key)
+        }
+      })
       const title = document.createElement('h3')
       const titleButton = document.createElement('button')
       titleButton.type = 'button'
@@ -486,7 +522,7 @@
         controls.append(button)
       }
       controls.append(lastButton)
-      card.append(frame, title, meta, controls, dialog)
+      card.append(frame, rotate, title, meta, controls, dialog)
       card.addEventListener('dragstart', (event) => { draggedKey = art.key; event.dataTransfer.setData('text/plain', art.key); event.dataTransfer.effectAllowed = 'move'; card.classList.add('is-dragging') })
       card.addEventListener('dragend', () => { draggedKey = null; card.classList.remove('is-dragging') })
       card.addEventListener('dragover', (event) => { event.preventDefault(); card.classList.add('is-drop-target') })

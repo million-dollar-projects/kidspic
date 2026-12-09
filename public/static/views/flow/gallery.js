@@ -27,6 +27,7 @@ function createTile(artworks, start, columns, rows) {
       image.loading = 'lazy'
       image.decoding = 'async'
       image.draggable = false
+      image.dataset.rotation = card.dataset.rotation
       image.src = card.href
       card.prepend(image)
       lane.append(card)

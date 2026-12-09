@@ -8,6 +8,7 @@ export type Artwork = {
   date: string
   age: string
   title: string
+  rotation: number
   src: string
   tone: string
   showCaption: boolean
@@ -153,6 +154,7 @@ export const readManifest = async (bucket: R2BucketBinding): Promise<ArtbookMani
 
 export const listImages = async (bucket: R2BucketBinding) => {
   const objects: R2ObjectInfo[] = []
+  const rotations = new Map<string, number>()
   let cursor: string | undefined
 
   do {
@@ -161,11 +163,16 @@ export const listImages = async (bucket: R2BucketBinding) => {
       cursor,
       include: ['httpMetadata', 'customMetadata'],
     })
-    objects.push(...page.objects.filter((object) => imageExtension.test(object.key)))
+    for (const object of page.objects) {
+      if (imageExtension.test(object.key)) objects.push(object)
+      else if (object.key.endsWith('.rotation')) {
+        rotations.set(object.key.slice(0, -'.rotation'.length), Number(object.customMetadata?.degrees) || 0)
+      }
+    }
     cursor = page.truncated ? page.cursor : undefined
   } while (cursor)
 
-  return objects.sort((a, b) => a.key.localeCompare(b.key, 'zh-CN', { numeric: true }))
+  return objects.map((object) => ({ ...object, rotation: rotations.get(object.key) ?? 0 })).sort((a, b) => a.key.localeCompare(b.key, 'zh-CN', { numeric: true }))
 }
 
 const isCoverImage = (object: R2ObjectInfo) => object.customMetadata?.role === 'cover'
@@ -179,7 +186,7 @@ export const getOrderedArtworkObjects = async (bucket: R2BucketBinding) => {
     || images.find((object) => /^cover(?:[._-]|$)/i.test(object.key.split('/').pop() ?? ''))
   const available = images.filter((object) => object.key !== cover?.key && !isCoverImage(object))
   const byKey = new Map(available.map((object) => [object.key, object]))
-  const ordered: R2ObjectInfo[] = []
+  const ordered: typeof images = []
   for (const item of manifest.artworks ?? []) {
     const object = byKey.get(toObjectKey(item.file))
     if (object) { ordered.push(object); byKey.delete(object.key) }
@@ -212,7 +219,7 @@ export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<Ar
   if (!bucket) return emptyArtbook
 
   let manifest: ArtbookManifest
-  let images: R2ObjectInfo[]
+  let images: Awaited<ReturnType<typeof listImages>>
 
   try {
     [manifest, images] = await Promise.all([readManifest(bucket), listImages(bucket)])
@@ -232,7 +239,7 @@ export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<Ar
   const orderedImages = manifest.artworks?.length
     ? [...manifest.artworks
       .map((item) => ({ item, object: imageMap.get(toObjectKey(item.file)) }))
-      .filter((entry): entry is { item: ManifestArtwork, object: R2ObjectInfo } => {
+      .filter((entry): entry is { item: ManifestArtwork, object: (typeof images)[number] } => {
         if (!entry.object || entry.object.key === cover?.key || isCoverImage(entry.object) || usedKeys.has(entry.object.key)) return false
         usedKeys.add(entry.object.key)
         return true
@@ -251,6 +258,7 @@ export const loadArtbook = async (bucket?: R2BucketBinding, defaults: Partial<Ar
       date: item?.date ?? metadata.date ?? (filenameMetadata.formatted ? filenameMetadata.date : ''),
       age: item?.age ?? metadata.age ?? (filenameMetadata.formatted ? filenameMetadata.age : ''),
       title: item?.title !== undefined ? (item.title || '未命名画作') : (metadata.title || (filenameMetadata.formatted ? filenameMetadata.title : `画作 ${no}`)),
+      rotation: object.rotation,
       src: toMediaUrl(object.key),
       tone: tones[index % tones.length],
       showCaption: filenameMetadata.formatted || Boolean(item?.title || metadata.title),

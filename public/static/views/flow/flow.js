@@ -26,6 +26,7 @@ canvas.addEventListener('click', (event) => {
     image.remove()
     error.hidden = false
   })
+  image.dataset.rotation = card.dataset.rotation
   image.src = card.href
   media.querySelector('img')?.remove()
   media.prepend(image)
