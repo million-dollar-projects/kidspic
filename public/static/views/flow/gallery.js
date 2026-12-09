@@ -1,16 +1,7 @@
-// Assign each tile a position in the catalog, starting at the center and spiraling out.
-export function tileIndex(column, row) {
-  const ring = Math.max(Math.abs(column), Math.abs(row))
-  if (ring === 0) return 0
-
-  const first = (2 * ring - 1) ** 2
-  if (column === ring && row > -ring) return first + row + ring - 1
-  if (row === ring) return first + 3 * ring - column - 1
-  if (column === -ring) return first + 5 * ring - row - 1
-  return first + 7 * ring + column - 1
-}
-
-function createTile(artworks, start, columns, rows) {
+function createTile(artworks, tileColumn, tileRow, columns, rows) {
+  // Leave room between rows so staggered cards in neighboring columns also differ.
+  const rowStride = Math.max(1, Math.min(columns, artworks.length - 2))
+  const start = tileColumn * columns + tileRow * rows * rowStride
   const tile = document.createElement('div')
   tile.className = 'flow-panel'
   tile.style.setProperty('--columns', columns)
@@ -19,9 +10,10 @@ function createTile(artworks, start, columns, rows) {
     const lane = document.createElement('div')
     lane.className = 'flow-column'
     for (let row = 0; row < rows; row += 1) {
-      const index = (start + row * columns + column) % artworks.length
+      const position = start + row * rowStride + column
+      const index = ((position % artworks.length) + artworks.length) % artworks.length
       const card = artworks[index].cloneNode(true)
-      card.style.flexGrow = String([1, 0.82, 1.18][(row + column) % 3])
+      if (artworks.length >= 4) card.style.flexGrow = String([1, 0.82, 1.18][(row + column) % 3])
       const image = new Image()
       image.alt = ''
       image.loading = 'lazy'
@@ -73,8 +65,7 @@ export function createGallery(canvas) {
         const key = `${column},${row}`
         let entry = mounted.get(key)
         if (!entry) {
-          const start = tileIndex(column, row) * columns * rows
-          const tile = createTile(artworks, start, columns, rows)
+          const tile = createTile(artworks, column, row, columns, rows)
           entry = { tile, column, row }
           mounted.set(key, entry)
           canvas.append(tile)
