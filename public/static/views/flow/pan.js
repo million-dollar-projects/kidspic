@@ -46,7 +46,7 @@ export function enablePan(canvas, moveBy, returnToStart) {
   function panAtEdge(now) {
     const elapsed = Math.min(now - lastEdgeTime, 32)
     lastEdgeTime = now
-    const speed = reducedMotion.matches ? 0.045 : 0.12
+    const speed = reducedMotion.matches ? 0.045 : 0.15
     const step = speed * elapsed / Math.max(1, Math.hypot(edgeX, edgeY))
     moveBy(edgeX * step, edgeY * step)
     edgeFrame = requestAnimationFrame(panAtEdge)
