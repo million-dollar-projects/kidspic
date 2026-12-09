@@ -9,11 +9,11 @@ const date = detail.querySelector('.flow-detail-date')
 const age = detail.querySelector('.flow-detail-age')
 const number = detail.querySelector('.flow-detail-number')
 const error = detail.querySelector('.flow-detail-error')
-const { moveBy, returnToStart } = createGallery(canvas)
-const stopGlide = enablePan(canvas, moveBy, returnToStart)
-canvas.classList.add('can-drag')
-
 const artworks = [...canvas.querySelector('template').content.querySelectorAll('.flow-card')]
+const { moveBy, returnToStart } = createGallery(canvas)
+const canPan = artworks.length > 1
+const stopGlide = canPan ? enablePan(canvas, moveBy, returnToStart) : () => {}
+canvas.classList.toggle('can-drag', canPan)
 let currentIndex = 0
 
 function showArtwork(index) {
