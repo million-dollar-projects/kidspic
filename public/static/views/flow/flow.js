@@ -5,7 +5,9 @@ const canvas = document.querySelector('.flow-canvas')
 const detail = document.querySelector('.flow-detail')
 const media = detail.querySelector('.flow-detail-media')
 const title = detail.querySelector('h2')
-const caption = detail.querySelector('.flow-detail-caption')
+const date = detail.querySelector('.flow-detail-date')
+const age = detail.querySelector('.flow-detail-age')
+const number = detail.querySelector('.flow-detail-number')
 const error = detail.querySelector('.flow-detail-error')
 const { moveBy, returnToStart } = createGallery(canvas)
 const stopGlide = enablePan(canvas, moveBy, returnToStart)
@@ -17,7 +19,11 @@ canvas.addEventListener('click', (event) => {
   event.preventDefault()
   stopGlide()
   title.textContent = card.dataset.title
-  caption.textContent = card.dataset.caption
+  date.textContent = (card.dataset.date || '').replace(/^(\d{4})[.-](\d{1,2})$/, (_, year, month) =>
+    `${Array.from(year, digit => '〇一二三四五六七八九'[Number(digit)]).join('')}年${['一','二','三','四','五','六','七','八','九','十','十一','十二'][Number(month) - 1] || month}月`)
+  const ageText = card.dataset.age || ''
+  age.textContent = /^\d+$/.test(ageText) ? `${ageText}岁` : ageText
+  number.textContent = `作品 ${card.dataset.no}`
   error.hidden = true
   const image = new Image()
   image.alt = card.dataset.title

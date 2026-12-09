@@ -11,7 +11,7 @@ export const FlowView = ({ artbook }: ArtbookViewProps) => {
             <template class="flow-artworks">
               {artworks.map(({ no, src, title, date, age, rotation }) => (
                 <a class="flow-card" key={no} href={src} draggable={false} data-title={title} data-rotation={rotation}
-                  data-caption={[`作品 ${no}`, date, age].filter(Boolean).join(' · ')}
+                  data-no={no} data-date={date} data-age={age}
                   aria-label={`作品 ${no}，${title}`}>
                   <span class="flow-card-number" aria-hidden="true">{no}</span>
                 </a>
@@ -29,9 +29,11 @@ export const FlowView = ({ artbook }: ArtbookViewProps) => {
                 <p class="flow-detail-error" role="status" hidden>图片暂时无法加载。</p>
               </div>
               <figcaption>
-                <div>
+                <div class="flow-inscription">
                   <h2 id="flow-detail-title"></h2>
-                  <p class="flow-detail-caption"></p>
+                  <p class="flow-detail-date"></p>
+                  <p class="flow-detail-age"></p>
+                  <p class="flow-detail-number"></p>
                 </div>
                 <form method="dialog"><button type="submit" autofocus>关闭</button></form>
               </figcaption>
