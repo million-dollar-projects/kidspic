@@ -99,8 +99,8 @@ export const ArtbookUpload = ({ shortcutName }: { shortcutName: string }) => (
 
         <section id="artwork-library" class="order-sheet" aria-labelledby="order-heading" tabindex="-1">
           <div class="order-heading-row">
-            <div><span class="order-eyebrow" lang="en">ARTBOOK / COLLECTION</span><h2 id="order-heading">画作列表</h2><p>拖动照片或使用下方箭头调整顺序，点击作品标题编辑信息。</p></div>
-            <div class="order-save-wrap"><span id="order-message" role="status" /><button id="order-save" class="admin-button" type="button" disabled>保存顺序</button></div>
+            <div><span class="order-eyebrow" lang="en">ARTBOOK / COLLECTION</span><h2 id="order-heading">画作列表</h2><p>拖动照片或使用下方箭头调整顺序，松手后自动保存。点击作品标题编辑信息。</p></div>
+            <div class="order-save-wrap"><span id="order-message" role="status" /></div>
           </div>
           <div id="order-grid" class="order-grid" aria-live="polite"><p class="order-empty">正在读取画作…</p></div>
         </section>

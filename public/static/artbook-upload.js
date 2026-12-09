@@ -302,15 +302,40 @@
   updateSummary()
 
   const orderGrid = document.querySelector('#order-grid')
-  const orderSave = document.querySelector('#order-save')
   const orderMessage = document.querySelector('#order-message')
   let orderedArtworks = []
   let savedKeys = []
   let draggedKey = null
 
-  const updateOrderState = () => {
-    orderSave.disabled = orderedArtworks.map((art) => art.key).join('\n') === savedKeys.join('\n')
-    if (!orderSave.disabled) orderMessage.textContent = '顺序尚未保存'
+  let savingOrder = false
+  let retryTimer
+  let orderRevision = 0
+  const orderChanged = () => orderedArtworks.length !== savedKeys.length ||
+    orderedArtworks.some((art, index) => art.key !== savedKeys[index])
+
+  const saveOrder = async () => {
+    if (savingOrder || !orderChanged()) return
+    clearTimeout(retryTimer)
+    savingOrder = true
+    orderMessage.textContent = '正在保存顺序…'
+    try {
+      while (orderChanged()) {
+        const keys = orderedArtworks.map((art) => art.key)
+        const response = await fetch('/admin/api/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keys }),
+        })
+        if (!response.ok) throw new Error('保存失败')
+        savedKeys = keys
+      }
+      orderMessage.textContent = '顺序已保存'
+    } catch {
+      orderMessage.textContent = '顺序保存失败，稍后自动重试'
+      retryTimer = setTimeout(saveOrder, 5000)
+    } finally {
+      savingOrder = false
+    }
   }
   const renderOrder = () => {
     orderGrid.replaceChildren()
@@ -319,7 +344,6 @@
       empty.className = 'order-empty'
       empty.textContent = '画册里还没有作品。上传照片后，就会出现在这里。'
       orderGrid.append(empty)
-      updateOrderState()
       return
     }
     orderedArtworks.forEach((art, index) => {
@@ -330,6 +354,7 @@
       const frame = document.createElement('div')
       frame.className = 'order-photo-frame'
       const img = document.createElement('img')
+      img.draggable = false
       img.src = art.url
       img.alt = art.title
       img.loading = 'lazy'
@@ -348,7 +373,13 @@
       controls.className = 'order-controls'
       const editor = document.createElement('form')
       editor.className = 'order-editor'
-      editor.hidden = true
+      const dialog = document.createElement('dialog')
+      dialog.className = 'order-edit-dialog'
+      dialog.setAttribute('aria-label', '编辑作品')
+      const heading = document.createElement('h2')
+      heading.textContent = '编辑作品'
+      editor.append(heading)
+      dialog.append(editor)
       const field = (labelText, className, value, type = 'text') => {
         const label = document.createElement('label')
         label.textContent = labelText
@@ -364,6 +395,7 @@
       titleInput.maxLength = 60
       const dateInput = field('创作月份', 'order-edit-date', art.date ? art.date.replace('.', '-') : '', 'month')
       const ageInput = field('当时年龄', 'order-edit-age', art.age)
+      ageInput.placeholder = '例如：5 岁'
       ageInput.maxLength = 12
       const editorActions = document.createElement('div')
       editorActions.className = 'order-editor-actions'
@@ -373,18 +405,21 @@
       const cancelEdit = document.createElement('button')
       cancelEdit.type = 'button'
       cancelEdit.textContent = '取消'
-      cancelEdit.addEventListener('click', () => { editor.hidden = true; titleButton.focus() })
+      cancelEdit.addEventListener('click', () => dialog.close())
       const deleteArt = document.createElement('button')
       deleteArt.type = 'button'
       deleteArt.className = 'order-delete'
       deleteArt.textContent = '删除作品'
-      editorActions.append(saveEdit, cancelEdit, deleteArt)
+      editorActions.append(deleteArt, cancelEdit, saveEdit)
       editor.append(editorActions)
       const editorMessage = document.createElement('p')
       editorMessage.className = 'order-editor-message'
       editorMessage.setAttribute('role', 'alert')
       editor.append(editorMessage)
-      titleButton.addEventListener('click', () => { editor.hidden = !editor.hidden; if (!editor.hidden) titleInput.focus() })
+      titleButton.addEventListener('click', () => {
+        dialog.showModal()
+        titleInput.focus()
+      })
       editor.addEventListener('submit', async (event) => {
         event.preventDefault()
         const nextTitle = titleInput.value.trim()
@@ -418,9 +453,7 @@
         } catch (error) { editorMessage.textContent = error.message || '删除失败。'; deleteArt.disabled = false }
       })
       const moveTo = (target, focusLabel) => {
-        orderedArtworks.splice(index, 1)
-        orderedArtworks.splice(target, 0, art)
-        renderOrder()
+        moveToTarget(index, target)
         const movedCard = [...orderGrid.querySelectorAll('.order-card')].find((entry) => entry.dataset.key === art.key)
         movedCard?.querySelector(`[data-action="${focusLabel}"]`)?.focus()
       }
@@ -453,8 +486,8 @@
         controls.append(button)
       }
       controls.append(lastButton)
-      card.append(frame, title, meta, controls, editor)
-      card.addEventListener('dragstart', (event) => { draggedKey = art.key; event.dataTransfer.effectAllowed = 'move'; card.classList.add('is-dragging') })
+      card.append(frame, title, meta, controls, dialog)
+      card.addEventListener('dragstart', (event) => { draggedKey = art.key; event.dataTransfer.setData('text/plain', art.key); event.dataTransfer.effectAllowed = 'move'; card.classList.add('is-dragging') })
       card.addEventListener('dragend', () => { draggedKey = null; card.classList.remove('is-dragging') })
       card.addEventListener('dragover', (event) => { event.preventDefault(); card.classList.add('is-drop-target') })
       card.addEventListener('dragleave', () => card.classList.remove('is-drop-target'))
@@ -464,19 +497,49 @@
         if (!draggedKey || draggedKey === art.key) return
         const from = orderedArtworks.findIndex((entry) => entry.key === draggedKey)
         const to = orderedArtworks.findIndex((entry) => entry.key === art.key)
-        orderedArtworks.splice(to, 0, orderedArtworks.splice(from, 1)[0])
-        renderOrder()
+        draggedKey = null
+        if (from >= 0 && to >= 0) moveToTarget(from, to)
+      })
+      let touchTarget
+      frame.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'touch' || !event.isPrimary) return
+        frame.setPointerCapture(event.pointerId)
+      })
+      frame.addEventListener('pointermove', (event) => {
+        if (!frame.hasPointerCapture(event.pointerId)) return
+        card.classList.add('is-dragging')
+        touchTarget?.classList.remove('is-drop-target')
+        touchTarget = document.elementFromPoint(event.clientX, event.clientY)?.closest('.order-card')
+        if (touchTarget !== card) touchTarget?.classList.add('is-drop-target')
+      })
+      frame.addEventListener('pointerup', (event) => {
+        if (!frame.hasPointerCapture(event.pointerId)) return
+        const target = orderedArtworks.findIndex((entry) => entry.key === touchTarget?.dataset.key)
+        if (target >= 0 && target !== index) moveToTarget(index, target)
+      })
+      frame.addEventListener('lostpointercapture', () => {
+        touchTarget?.classList.remove('is-drop-target')
+        touchTarget = null
+        card.classList.remove('is-dragging')
       })
       orderGrid.append(card)
     })
-    updateOrderState()
   }
+  function moveToTarget(from, to) {
+    orderRevision++
+    orderedArtworks.splice(to, 0, orderedArtworks.splice(from, 1)[0])
+    renderOrder()
+    saveOrder()
+  }
+
   const loadOrder = async (preserveChanges = false) => {
+    const revision = orderRevision
+    const pending = savingOrder || orderChanged()
     try {
       const response = await fetch('/admin/api/order')
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '读取画作失败。')
-      const previous = preserveChanges && !orderSave.disabled ? orderedArtworks : []
+      const previous = preserveChanges && (pending || revision !== orderRevision || savingOrder || orderChanged()) ? orderedArtworks : []
       const fresh = new Map(data.artworks.map((art) => [art.key, art]))
       orderedArtworks = previous.length
         ? [...previous.filter((art) => fresh.has(art.key)).map((art) => fresh.get(art.key)), ...data.artworks.filter((art) => !previous.some((old) => old.key === art.key))]
@@ -484,23 +547,10 @@
       savedKeys = data.artworks.map((art) => art.key)
       orderMessage.textContent = ''
       renderOrder()
+      saveOrder()
     } catch (error) {
       orderGrid.textContent = error.message || '读取画作失败。'
     }
   }
-  orderSave.addEventListener('click', async () => {
-    orderSave.disabled = true
-    orderMessage.textContent = '正在保存…'
-    try {
-      const response = await fetch('/admin/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: orderedArtworks.map((art) => art.key) }) })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || '保存失败。')
-      savedKeys = orderedArtworks.map((art) => art.key)
-      orderMessage.textContent = '顺序已保存，刷新画册即可查看'
-    } catch (error) {
-      orderMessage.textContent = error.message || '保存失败，请重试。'
-      updateOrderState()
-    }
-  })
   loadOrder()
 })()
