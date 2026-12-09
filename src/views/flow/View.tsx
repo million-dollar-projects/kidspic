@@ -30,11 +30,15 @@ export const FlowView = ({ artbook }: ArtbookViewProps) => {
               </div>
               <figcaption>
                 <div class="flow-inscription">
-                  <h2 id="flow-detail-title"></h2>
+                  <h2 id="flow-detail-title" aria-live="polite"></h2>
                   <p class="flow-detail-date"></p>
                   <p class="flow-detail-age"></p>
                   <p class="flow-detail-number"></p>
                 </div>
+                {artworks.length > 1 && <div class="flow-detail-nav">
+                  <button type="button" data-step="-1" aria-label="上一张" title="上一张">←</button>
+                  <button type="button" data-step="1" aria-label="下一张" title="下一张">→</button>
+                </div>}
                 <form method="dialog"><button type="submit" autofocus>关闭</button></form>
               </figcaption>
             </figure>

@@ -131,6 +131,12 @@
   padding: 12px 4px;
   min-width: 0;
 }
+.flow-detail figcaption:has(.flow-detail-nav) {
+  grid-template-rows: minmax(0, 1fr) auto minmax(50px, .25fr);
+}
+.flow-detail figcaption form { align-self: end; }
+.flow-detail-nav { display: flex; gap: 4px; }
+.flow-detail-nav button { width: 44px; padding: 0; font-size: 20px; }
 .flow-inscription {
   writing-mode: vertical-rl;
   text-orientation: upright;
