@@ -4,7 +4,18 @@ export function enablePan(canvas, moveBy, returnToStart) {
   let frame = 0
   let suppressClick = false
 
-  const stopGlide = () => {
+  let edgeFrame = 0
+  let edgeX = 0
+  let edgeY = 0
+  let lastEdgeTime = 0
+
+  function stopEdgePan() {
+    cancelAnimationFrame(edgeFrame)
+    edgeFrame = 0
+  }
+
+  const stopMotion = () => {
+    stopEdgePan()
     cancelAnimationFrame(frame)
     frame = 0
   }
@@ -24,10 +35,48 @@ export function enablePan(canvas, moveBy, returnToStart) {
     frame = requestAnimationFrame(step)
   }
 
+  function edgeSpeed(position, size) {
+    const band = Math.min(72, size * 0.1)
+    if (!band) return 0
+    const distance = Math.min(position, size - position)
+    const strength = Math.max(0, 1 - Math.max(0, distance) / band)
+    return (position < size / 2 ? -1 : 1) * strength * strength
+  }
+
+  function panAtEdge(now) {
+    const elapsed = Math.min(now - lastEdgeTime, 32)
+    lastEdgeTime = now
+    const speed = reducedMotion.matches ? 0.045 : 0.12
+    const step = speed * elapsed / Math.max(1, Math.hypot(edgeX, edgeY))
+    moveBy(edgeX * step, edgeY * step)
+    edgeFrame = requestAnimationFrame(panAtEdge)
+  }
+
+  function updateEdgePan(event) {
+    if (event.pointerType !== 'mouse' || event.buttons || pointer) return
+    const bounds = canvas.getBoundingClientRect()
+    edgeX = edgeSpeed(event.clientX - bounds.left, bounds.width)
+    edgeY = edgeSpeed(event.clientY - bounds.top, bounds.height)
+    if (!edgeX && !edgeY) {
+      stopEdgePan()
+    } else if (!edgeFrame) {
+      stopMotion()
+      lastEdgeTime = performance.now()
+      edgeFrame = requestAnimationFrame(panAtEdge)
+    }
+  }
+
+  canvas.addEventListener('pointerenter', updateEdgePan)
+  canvas.addEventListener('pointermove', updateEdgePan)
+  window.addEventListener('blur', stopMotion)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopMotion()
+  })
+
   canvas.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0 || pointer) return
     suppressClick = frame !== 0
-    stopGlide()
+    stopMotion()
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
       dragging: false, vx: 0, vy: 0 }
   })
@@ -72,6 +121,7 @@ export function enablePan(canvas, moveBy, returnToStart) {
     if (event.target === canvas) endDrag(event)
   })
   canvas.addEventListener('pointerleave', (event) => {
+    stopEdgePan()
     if (!pointer?.dragging) endDrag(event)
   })
   canvas.addEventListener('click', (event) => {
@@ -82,7 +132,7 @@ export function enablePan(canvas, moveBy, returnToStart) {
   canvas.addEventListener('wheel', (event) => {
     if (event.ctrlKey) return
     event.preventDefault()
-    stopGlide()
+    stopMotion()
     const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1
     moveBy(event.deltaX * scale, event.deltaY * scale)
   }, { passive: false })
@@ -97,11 +147,11 @@ export function enablePan(canvas, moveBy, returnToStart) {
     const direction = directions[event.key]
     if (!direction && event.key !== 'Home') return
     event.preventDefault()
-    stopGlide()
+    stopMotion()
     canvas.focus({ preventScroll: true })
     if (direction) moveBy(direction[0] * 120, direction[1] * 120)
     else returnToStart()
   })
 
-  return stopGlide
+  return stopMotion
 }
