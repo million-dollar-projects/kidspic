@@ -42,20 +42,11 @@
 .flow-canvas.can-drag { cursor: grab; touch-action: pinch-zoom; user-select: none; }
 .flow-canvas.is-dragging, .flow-canvas.is-dragging a { cursor: grabbing; }
 
-.flow-panel {
+.flow-plane {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: var(--flow-gap);
-  padding-inline: calc(var(--flow-gap) / 2);
   pointer-events: none;
   will-change: transform;
-}
-
-.flow-column {
-  position: relative;
-  min-height: 0;
 }
 
 .flow-image-links {
@@ -66,7 +57,8 @@
 
 .flow-card {
   position: absolute;
-  inset-inline: 0;
+  width: calc(var(--cell-width) - var(--flow-gap));
+  margin: calc(var(--flow-gap) / 2);
   pointer-events: auto;
   min-height: 0;
   overflow: hidden;
